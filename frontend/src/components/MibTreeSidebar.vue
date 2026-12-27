@@ -82,7 +82,7 @@ const loadExpandedNodesFromStorage = () => {
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return null
     return parsed.filter((item) => typeof item === 'string')
-  } catch (error) {
+  } catch {
     handleWarning('Impossibile caricare lo stato dei nodi espansi', { logToConsole: true, showNotification: false })
     return null
   }
@@ -92,7 +92,7 @@ const persistExpandedNodesToStorage = (set) => {
   if (!canUseLocalStorage()) return
   try {
     window.localStorage.setItem(STORAGE_KEY_EXPANDED, JSON.stringify(Array.from(set)))
-  } catch (error) {
+  } catch {
     handleWarning('Impossibile salvare lo stato dei nodi espansi', { logToConsole: true, showNotification: false })
   }
 }

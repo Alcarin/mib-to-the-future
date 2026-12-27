@@ -108,7 +108,7 @@ const lastSample = computed(() =>
 const chartSeriesData = computed(() => {
   const clampValues = enforceNonNegative.value && (useDifference.value || useDerivative.value)
   return samples.value.map(sample => {
-    let value = null
+    let value
     if (useDerivative.value) {
       value = sample.derivative ?? null
     } else if (useDifference.value) {

@@ -235,7 +235,7 @@ export function useSnmp({ openSetModalForOid, openOperationInstanceModal }) {
 
       return { result, entry: trackedEntry };
     } catch (error) {
-      trackedEntry = replaceLogEntry(logTab, trackedEntry, {
+      replaceLogEntry(logTab, trackedEntry, {
         status: 'error',
         value: error.toString()
       });
