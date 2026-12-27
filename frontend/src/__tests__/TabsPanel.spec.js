@@ -55,22 +55,33 @@ describe('TabsPanel', () => {
     wrapper.unmount()
   })
 
-  it('emits update:activeTabId when clicking a tab or calling handleTabChange', async () => {
+  it('emits update:activeTabId when clicking or activating a tab via Reka UI', async () => {
     const wrapper = mountPanel()
 
+    await wrapper.find('[data-testid="tab-table-1"]').trigger('mousedown', { button: 0 })
     await wrapper.find('[data-testid="tab-table-1"]').trigger('click')
-    expect(wrapper.emitted()['update:activeTabId'][0]).toEqual(['table-1'])
 
-    wrapper.vm.handleTabChange({ target: { activeTabIndex: 0 } })
-    expect(wrapper.emitted()['update:activeTabId'][1]).toEqual(['log-1'])
+    expect(wrapper.emitted()['update:activeTabId'][0]).toEqual(['table-1'])
     wrapper.unmount()
   })
 
-  it('emits reordered tabs when a drag-and-drop completes', () => {
+  it('renders WAI-ARIA tablist, tab, and tabpanel roles', () => {
     const wrapper = mountPanel()
 
-    wrapper.vm.handleDragStart('log-1', { dataTransfer: { effectAllowed: '' } })
-    wrapper.vm.handleDrop(1)
+    expect(wrapper.find('[role="tablist"]').exists()).toBe(true)
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs).toHaveLength(2)
+    expect(tabs[0].attributes('aria-selected')).toBe('true')
+    expect(tabs[1].attributes('aria-selected')).toBe('false')
+    expect(wrapper.find('[role="tabpanel"]').exists()).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('emits reordered tabs when reorderTabs is invoked', () => {
+    const wrapper = mountPanel()
+
+    wrapper.vm.reorderTabs('log-1', 1)
 
     const emittedTabs = wrapper.emitted()['update:tabs'][0][0]
     expect(emittedTabs.map((tab) => tab.id)).toEqual(['table-1', 'log-1'])

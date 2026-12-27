@@ -1,8 +1,8 @@
 <script setup>
 /**
  * @vue-component
- * @description A panel that displays and manages a collection of tabs.
- * It supports adding, closing, and reordering tabs via drag-and-drop.
+ * @description A panel that displays and manages a collection of tabs using Reka UI Tabs
+ * for WAI-ARIA keyboard navigation and `@atlaskit/pragmatic-drag-and-drop` for smooth reordering.
  *
  * @vue-prop {Array} tabs - The array of tab objects to display.
  * @vue-prop {String} activeTabId - The ID of the currently active tab.
@@ -13,15 +13,24 @@
  * @vue-event {string} close-tab - Emitted to request the closing of a tab.
  * @vue-event {object} rename-tab - Emitted to request renaming a tab.
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
+import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
+import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import LogTab from './LogTab.vue'
 import TableTab from './TableTab.vue'
 import ChartTab from './ChartTab.vue'
 import { UiButton } from './ui'
 
 const props = defineProps({
-  tabs: Array,
-  activeTabId: String
+  tabs: {
+    type: Array,
+    default: () => []
+  },
+  activeTabId: {
+    type: String,
+    default: ''
+  }
 })
 
 const emit = defineEmits([
@@ -72,62 +81,126 @@ const tabComponentProps = computed(() => {
 
 const draggedTabId = ref(null)
 const dragOverIndex = ref(null)
+const dragOverEdge = ref(null)
 const isDragging = ref(false)
+const tabCleanups = new Map()
 
 const closeTab = (tabId) => {
   emit('close-tab', tabId)
 }
 
 const selectTab = (tabId) => {
+  if (!tabId || tabId === props.activeTabId) return
   emit('update:activeTabId', tabId)
-}
-
-const handleTabChange = (event) => {
-  if (event.target.activeTabIndex === undefined) return
-  emit('update:activeTabId', props.tabs[event.target.activeTabIndex].id)
 }
 
 const addTab = () => {
   emit('add-tab')
 }
 
-const handleDragStart = (tabId, event) => {
-  draggedTabId.value = tabId
-  isDragging.value = true
-  if (event?.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-  }
+const resetDragState = () => {
+  draggedTabId.value = null
+  dragOverIndex.value = null
+  dragOverEdge.value = null
+  isDragging.value = false
 }
 
-const handleDrop = (targetIndex) => {
-  if (draggedTabId.value === null) return
-
-  const sourceIndex = props.tabs.findIndex(t => t.id === draggedTabId.value)
-  if (sourceIndex === -1 || sourceIndex === targetIndex) return
+const reorderTabs = (sourceTabId, targetIndex) => {
+  if (!sourceTabId) return
+  const sourceIndex = props.tabs.findIndex(t => t.id === sourceTabId)
+  if (sourceIndex === -1 || targetIndex < 0 || targetIndex >= props.tabs.length || sourceIndex === targetIndex) {
+    resetDragState()
+    return
+  }
 
   const newTabs = [...props.tabs]
   const [draggedTab] = newTabs.splice(sourceIndex, 1)
   newTabs.splice(targetIndex, 0, draggedTab)
 
   emit('update:tabs', newTabs)
-  draggedTabId.value = null
-  dragOverIndex.value = null
-  isDragging.value = false
+  resetDragState()
 }
 
-const handleDragEnd = () => {
-  draggedTabId.value = null
-  dragOverIndex.value = null
-  isDragging.value = false
+const getClosestHorizontalEdge = (element, clientX) => {
+  const rect = element.getBoundingClientRect()
+  const midpoint = rect.left + rect.width / 2
+  return clientX < midpoint ? 'left' : 'right'
 }
 
-const handleDragOver = (index) => {
-  dragOverIndex.value = index
+const computeTargetIndex = (sourceIndex, overIndex, edge) => {
+  if (sourceIndex === -1 || overIndex === -1) return -1
+  let target = edge === 'right' ? overIndex + 1 : overIndex
+  if (sourceIndex < target) {
+    target -= 1
+  }
+  return Math.max(0, Math.min(target, props.tabs.length - 1))
 }
 
-const handleTabsContainerDragLeave = () => {
-  dragOverIndex.value = null
+const registerTabElement = (tabId, index, el) => {
+  const prevCleanup = tabCleanups.get(tabId)
+  if (prevCleanup) {
+    prevCleanup()
+    tabCleanups.delete(tabId)
+  }
+
+  if (!el || !(el instanceof HTMLElement)) {
+    return
+  }
+
+  const cleanup = combine(
+    draggable({
+      element: el,
+      getInitialData: () => ({ type: 'workspace-tab', tabId }),
+      canDrag: () => renamingTabId.value !== tabId,
+      onDragStart: () => {
+        draggedTabId.value = tabId
+        isDragging.value = true
+      },
+      onDrop: () => {
+        resetDragState()
+      }
+    }),
+    dropTargetForElements({
+      element: el,
+      canDrop: ({ source }) => source.data?.type === 'workspace-tab' && source.data?.tabId !== tabId,
+      getData: ({ input }) => ({
+        type: 'workspace-tab',
+        tabId,
+        index,
+        edge: getClosestHorizontalEdge(el, input.clientX)
+      }),
+      onDragEnter: ({ self }) => {
+        dragOverIndex.value = index
+        dragOverEdge.value = self.data.edge
+      },
+      onDrag: ({ self }) => {
+        dragOverIndex.value = index
+        dragOverEdge.value = self.data.edge
+      },
+      onDragLeave: () => {
+        if (dragOverIndex.value === index) {
+          dragOverIndex.value = null
+          dragOverEdge.value = null
+        }
+      },
+      onDrop: ({ source, self }) => {
+        const sourceId = source.data?.tabId
+        const sourceIndex = props.tabs.findIndex(t => t.id === sourceId)
+        const targetIndex = computeTargetIndex(sourceIndex, index, self.data.edge)
+        reorderTabs(sourceId, targetIndex)
+      }
+    })
+  )
+
+  tabCleanups.set(tabId, cleanup)
 }
+
+onBeforeUnmount(() => {
+  for (const cleanup of tabCleanups.values()) {
+    cleanup()
+  }
+  tabCleanups.clear()
+})
 
 const handleLogEntrySelect = (payload) => {
   emit('log-entry-select', payload)
@@ -183,41 +256,41 @@ const vFocus = {
   }
 }
 
-defineExpose({ handleTabChange })
+defineExpose({ reorderTabs })
 </script>
 
 <template>
-  <div class="flex h-full flex-col bg-surface-container">
+  <TabsRoot
+    :model-value="activeTabId"
+    activation-mode="automatic"
+    class="flex h-full flex-col bg-surface-container"
+    @update:model-value="selectTab"
+  >
     <!-- Tab Headers -->
     <div class="flex items-center border-b border-border bg-surface-low pr-2">
-      <div
-        role="tablist"
+      <TabsList
+        aria-label="Open tabs"
         class="flex flex-1 items-center overflow-x-auto"
         :class="{ 'is-dragging-tab': isDragging }"
-        @dragend="handleDragEnd"
-        @dragleave="handleTabsContainerDragLeave"
       >
-        <div
+        <TabsTrigger
           v-for="(tab, index) in tabs"
           :key="tab.id"
-          role="tab"
-          :aria-selected="tab.id === activeTabId"
+          :value="tab.id"
+          as="div"
+          :ref="(comp) => registerTabElement(tab.id, index, comp?.$el || comp)"
           :aria-label="tab.title"
           :data-testid="`tab-${tab.id}`"
-          draggable="true"
-          class="group relative flex h-10 max-w-[230px] shrink-0 cursor-pointer select-none items-center gap-2 border-r border-border/60 px-3 text-sm transition-colors"
+          class="group relative flex h-10 max-w-[230px] shrink-0 cursor-pointer select-none items-center gap-2 border-r border-border/60 px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60"
           :class="[
             tab.id === activeTabId
               ? 'bg-surface-container font-medium text-surface-foreground'
               : 'bg-surface-low text-muted hover:bg-surface-high/60 hover:text-surface-foreground',
             tab.id === draggedTabId ? 'opacity-50' : '',
-            index === dragOverIndex ? 'border-l-2 border-l-primary bg-surface-high' : '',
+            index === dragOverIndex && dragOverEdge === 'left' ? 'border-l-2 border-l-primary bg-surface-high' : '',
+            index === dragOverIndex && dragOverEdge === 'right' ? 'border-r-2 border-r-primary bg-surface-high' : '',
             tab.type === 'chart' && tab.chartState?.isPolling ? 'polling-active' : '',
           ]"
-          @click="selectTab(tab.id)"
-          @dragstart.stop="handleDragStart(tab.id, $event)"
-          @dragover.prevent="handleDragOver(index)"
-          @drop="handleDrop(index)"
           @dblclick="startRenaming(tab)"
         >
           <!-- Active indicator bar -->
@@ -243,6 +316,10 @@ defineExpose({ handleTabChange })
             @blur.stop="finishRenaming(tab.id)"
             @keydown.enter.stop="finishRenaming(tab.id)"
             @keydown.esc="renamingTabId = null"
+            @keydown.left.stop
+            @keydown.right.stop
+            @keydown.home.stop
+            @keydown.end.stop
           />
           <span v-else class="tab-title truncate">{{ tab.title }}</span>
 
@@ -256,8 +333,8 @@ defineExpose({ handleTabChange })
           >
             <UiIcon name="close" class="text-[15px]" />
           </button>
-        </div>
-      </div>
+        </TabsTrigger>
+      </TabsList>
 
       <UiButton
         variant="ghost"
@@ -272,7 +349,7 @@ defineExpose({ handleTabChange })
     </div>
 
     <!-- Tab Content -->
-    <div class="flex-1 overflow-hidden bg-surface-container">
+    <div role="tabpanel" class="flex-1 overflow-hidden bg-surface-container">
       <KeepAlive>
         <component
           :is="activeComponent"
@@ -284,7 +361,7 @@ defineExpose({ handleTabChange })
         />
       </KeepAlive>
     </div>
-  </div>
+  </TabsRoot>
 </template>
 
 <style scoped>

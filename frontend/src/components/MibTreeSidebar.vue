@@ -18,6 +18,9 @@
  */
 import { ref, computed, onMounted, watch, reactive, onBeforeUnmount, nextTick, provide, inject } from 'vue'
 import { Splitpanes, Pane } from 'splitpanes'
+import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
+import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
+import { useVirtualList } from '../composables/useVirtualList'
 import {
   GetMIBTree,
   AddBookmark,
@@ -283,6 +286,9 @@ const emit = defineEmits(['oid-select', 'open-table', 'resize-start', 'resize-en
 
 const mibTree = ref([])
 const isRoot = computed(() => props.level === 0)
+const treeContainerRef = ref(null)
+const focusedRowKey = ref(null)
+const rowCleanups = new Map()
 
 const searchQuery = ref('')
 const loading = ref(true)
@@ -397,6 +403,10 @@ onBeforeUnmount(() => {
   if (!isRoot.value) return
   window.removeEventListener('keydown', handleWindowKeydown)
   window.removeEventListener('scroll', handleTreeScroll, true)
+  for (const cleanup of rowCleanups.values()) {
+    cleanup()
+  }
+  rowCleanups.clear()
 })
 
 watch(() => props.reloadKey, (newVal, oldVal) => {
@@ -405,6 +415,30 @@ watch(() => props.reloadKey, (newVal, oldVal) => {
     loadMIBTree()
   }
 })
+
+const shouldPreventCollapse = (node) => {
+  if (!node?.type) return false
+  if (node.type === 'bookmark-root' || node.type === 'bookmark-folder') return true
+  const originalType = getOriginalType(node.type)
+  return originalType === 'table'
+}
+
+const collapseNode = (node) => {
+  if (!node) return null
+  const collapsedChildren = (node.children || []).map(collapseNode).filter(child => child !== null)
+  const clone = { ...node, children: collapsedChildren, displayName: node.displayName || node.name }
+  if (collapsedChildren.length === 1 && !shouldPreventCollapse(clone) && !shouldPreventCollapse(collapsedChildren[0])) {
+    const child = collapsedChildren[0]
+    const displayName = `${clone.displayName}.${child.displayName || child.name}`
+    return { ...child, displayName }
+  }
+  return clone
+}
+
+const collapseTree = (nodes) => {
+  if (!nodes) return []
+  return nodes.map(collapseNode).filter(node => node !== null)
+}
 
 const filteredTree = computed(() => {
   const tree = props.initialTree || mibTree.value
@@ -427,29 +461,218 @@ const filteredTree = computed(() => {
   return collapseTree(filtered)
 })
 
-const collapseTree = (nodes) => {
-  if (!nodes) return []
-  return nodes.map(collapseNode).filter(node => node !== null)
-}
-
-const collapseNode = (node) => {
-  if (!node) return null
-  const collapsedChildren = (node.children || []).map(collapseNode).filter(child => child !== null)
-  const clone = { ...node, children: collapsedChildren, displayName: node.displayName || node.name }
-  if (collapsedChildren.length === 1 && !shouldPreventCollapse(clone) && !shouldPreventCollapse(collapsedChildren[0])) {
-    const child = collapsedChildren[0]
-    const displayName = `${clone.displayName}.${child.displayName || child.name}`
-    return { ...child, displayName }
+const getRowKey = (node) => {
+  if (!node) return ''
+  if (node.parentOid && isBookmarkParentKey(node.parentOid)) {
+    return `bookmark:${node.parentOid}:${node.oid}`
   }
-  return clone
+  return node.oid
 }
 
-const shouldPreventCollapse = (node) => {
-  if (!node?.type) return false
-  if (node.type === 'bookmark-root' || node.type === 'bookmark-folder') return true
-  const originalType = getOriginalType(node.type)
-  return originalType === 'table'
+const flattenedRows = computed(() => {
+  if (!isRoot.value) return []
+  const rows = []
+  const visit = (nodes, level, parentOid) => {
+    if (!Array.isArray(nodes)) return
+    for (const node of nodes) {
+      if (!node) continue
+      const hasChildren = Array.isArray(node.children) && node.children.length > 0
+      const isExpanded = hasChildren && expandedNodes.value.has(node.oid)
+      const key = getRowKey(node)
+      rows.push({
+        key,
+        node,
+        level,
+        parentOid: parentOid || node.parentOid || null,
+        hasChildren,
+        isExpanded
+      })
+      if (isExpanded) {
+        visit(node.children, level + 1, node.oid)
+      }
+    }
+  }
+  visit(filteredTree.value, 1, null)
+  return rows
+})
+
+const { virtualizer, virtualItems, totalSize } = useVirtualList({
+  items: flattenedRows,
+  scrollElement: treeContainerRef,
+  estimateSize: 32,
+  overscan: 12,
+  initialRect: { width: 320, height: 1000 }
+})
+
+const focusRowAtIndex = async (targetIndex) => {
+  const rows = flattenedRows.value
+  if (targetIndex < 0 || targetIndex >= rows.length) return
+  const targetRow = rows[targetIndex]
+  focusedRowKey.value = targetRow.key
+  virtualizer.value.scrollToIndex(targetIndex, { align: 'auto' })
+  await nextTick()
+  const el = treeContainerRef.value?.querySelector(`[data-row-key="${CSS.escape(targetRow.key)}"]`)
+  if (el instanceof HTMLElement) {
+    el.focus()
+  }
 }
+
+const handleTreeKeydown = (event, row, index) => {
+  const rows = flattenedRows.value
+  if (!rows.length) return
+
+  switch (event.key) {
+    case 'ArrowDown':
+      event.preventDefault()
+      focusRowAtIndex(Math.min(index + 1, rows.length - 1))
+      break
+    case 'ArrowUp':
+      event.preventDefault()
+      focusRowAtIndex(Math.max(index - 1, 0))
+      break
+    case 'Home':
+      event.preventDefault()
+      focusRowAtIndex(0)
+      break
+    case 'End':
+      event.preventDefault()
+      focusRowAtIndex(rows.length - 1)
+      break
+    case 'ArrowRight':
+      if (row.hasChildren) {
+        event.preventDefault()
+        if (!row.isExpanded) {
+          ensureNodeExpanded(row.node.oid)
+        } else if (index + 1 < rows.length && rows[index + 1].level === row.level + 1) {
+          focusRowAtIndex(index + 1)
+        }
+      }
+      break
+    case 'ArrowLeft':
+      if (row.hasChildren && row.isExpanded) {
+        event.preventDefault()
+        removeExpandedNode(row.node.oid)
+      } else if (row.level > 1) {
+        event.preventDefault()
+        const parentIndex = rows.slice(0, index).findLastIndex((candidate) => candidate.level === row.level - 1)
+        if (parentIndex !== -1) {
+          focusRowAtIndex(parentIndex)
+        }
+      }
+      break
+    case 'Enter':
+      event.preventDefault()
+      handleClick(row.node)
+      break
+    case ' ':
+      event.preventDefault()
+      if (row.hasChildren) {
+        toggleNode(row.node.oid)
+      } else {
+        handleClick(row.node)
+      }
+      break
+    default:
+      break
+  }
+}
+
+const moveBookmarkOrFolder = async (dragged, destinationNode) => {
+  if (!dragged || !destinationNode || !canDropOnNode(destinationNode, dragged)) {
+    draggedNodeKey.value = null
+    dropTargetKey.value = null
+    return
+  }
+  const destinationKey = destinationNode.oid === BOOKMARK_ROOT_KEY ? BOOKMARK_ROOT_KEY : destinationNode.oid
+  try {
+    const currentParent = dragged.parentOid || BOOKMARK_ROOT_KEY
+    if (currentParent === destinationKey && (isBookmarkEntryNode(dragged) || isBookmarkFolderNode(dragged))) {
+      draggedNodeKey.value = null
+      dropTargetKey.value = null
+      return
+    }
+    if (isBookmarkEntryNode(dragged)) {
+      await MoveBookmark(dragged.oid, destinationKey)
+    } else if (isBookmarkFolderNode(dragged)) {
+      await MoveBookmarkFolder(dragged.oid, destinationKey)
+      ensureNodeExpanded(dragged.oid)
+    }
+    ensureNodeExpanded(destinationKey)
+    await reloadMIBTree()
+  } catch (error) {
+    handleError(error, 'Impossibile spostare l\'elemento bookmark')
+  } finally {
+    draggedNodeKey.value = null
+    dropTargetKey.value = null
+  }
+}
+
+const registerTreeRowElement = (rowKey, node, el) => {
+  const prevCleanup = rowCleanups.get(rowKey)
+  if (prevCleanup) {
+    prevCleanup()
+    rowCleanups.delete(rowKey)
+  }
+
+  if (!el || !(el instanceof HTMLElement) || !node) {
+    return
+  }
+
+  const canBeDragged = isDraggableNode(node)
+  const canAcceptDrops = node.oid === BOOKMARK_ROOT_KEY || isBookmarkFolderNode(node)
+  if (!canBeDragged && !canAcceptDrops) {
+    return
+  }
+
+  const adapters = []
+  if (canBeDragged) {
+    adapters.push(
+      draggable({
+        element: el,
+        getInitialData: () => ({ type: 'mib-bookmark-node', oid: node.oid }),
+        onDragStart: () => {
+          draggedNodeKey.value = node.oid
+          dropTargetKey.value = null
+        },
+        onDrop: () => {
+          draggedNodeKey.value = null
+          dropTargetKey.value = null
+        }
+      })
+    )
+  }
+  if (canAcceptDrops) {
+    adapters.push(
+      dropTargetForElements({
+        element: el,
+        canDrop: ({ source }) => {
+          if (source.data?.type !== 'mib-bookmark-node') return false
+          const dragged = findBookmarkNode(source.data.oid)
+          return canDropOnNode(node, dragged)
+        },
+        onDragEnter: () => {
+          dropTargetKey.value = node.oid
+          if (isBookmarkFolderNode(node)) {
+            ensureNodeExpanded(node.oid)
+          }
+        },
+        onDragLeave: () => {
+          if (dropTargetKey.value === node.oid) {
+            dropTargetKey.value = null
+          }
+        },
+        onDrop: async ({ source }) => {
+          const dragged = findBookmarkNode(source.data?.oid)
+          await moveBookmarkOrFolder(dragged, node)
+        }
+      })
+    )
+  }
+
+  rowCleanups.set(rowKey, combine(...adapters))
+}
+
+
 
 const updateExpandedNodes = (mutator) => {
   const next = new Set(expandedNodes.value)
@@ -571,39 +794,14 @@ const expandPathToNode = (targetOid, tree) => {
 }
 
 const scrollToNodeInTree = async () => {
-  // Aspetta che Vue aggiorni il DOM dopo l'espansione
   await nextTick()
 
-  // Aspetta più tempo per assicurarci che il DOM sia completamente renderizzato
-  await new Promise(resolve => setTimeout(resolve, 150))
+  const targetIndex = flattenedRows.value.findIndex(
+    (row) => row.node.oid === props.selectedOid && !isBookmarkParentKey(row.node.parentOid)
+  )
 
-  // Aspettiamo un altro ciclo per la classe selected
-  await nextTick()
-  await new Promise(resolve => setTimeout(resolve, 100))
-
-  // Cerchiamo il nodo selected nell'albero MIB (non nei bookmarks)
-  const selectedNodes = document.querySelectorAll('.tree-node.selected')
-  let targetNode = null
-
-  for (const nodeElement of selectedNodes) {
-    const parentOidAttr = nodeElement.getAttribute('data-parent-oid')
-    const isBookmarkNode = isBookmarkParentKey(parentOidAttr)
-
-    // Scrolla solo al nodo originale, non al bookmark
-    if (!isBookmarkNode) {
-      targetNode = nodeElement
-      break
-    }
-  }
-
-  if (targetNode) {
-    const treeContainer = targetNode.closest('.tree-container')
-    if (treeContainer) {
-      const nodeTop = targetNode.offsetTop
-      const containerHeight = treeContainer.clientHeight
-      const scrollPosition = nodeTop - (containerHeight / 2) + (targetNode.offsetHeight / 2)
-      treeContainer.scrollTo({ top: scrollPosition, behavior: 'smooth' })
-    }
+  if (targetIndex !== -1) {
+    virtualizer.value.scrollToIndex(targetIndex, { align: 'center' })
   }
 }
 
@@ -997,18 +1195,66 @@ const selectedNodeDetails = computed(() => {
       @resized="emit('resize-end')"
     >
       <Pane>
-        <div class="tree-container" @scroll.passive="handleTreeScroll">
-          <MibTreeSidebar
-            v-for="rootNode in filteredTree"
-            :key="rootNode.oid"
-            :node="rootNode"
-            :level="1"
-            :selected-oid="selectedOid"
-            @oid-select="(oid) => emit('oid-select', oid)"
-            @open-table="(node) => emit('open-table', node)"
-            @show-context-menu="handleContextMenu"
-            @bookmark-click="handleBookmarkClick"
-          />
+        <div
+          ref="treeContainerRef"
+          role="tree"
+          aria-label="MIB tree"
+          class="tree-container"
+          @scroll.passive="handleTreeScroll"
+        >
+          <div
+            class="tree-virtual-spacer"
+            :style="{ height: `${totalSize}px`, position: 'relative', width: '100%' }"
+          >
+            <div
+              v-for="virtualRow in virtualItems"
+              :key="flattenedRows[virtualRow.index]?.key ?? virtualRow.key"
+              :ref="(el) => {
+                const row = flattenedRows[virtualRow.index]
+                if (row) registerTreeRowElement(row.key, row.node, el)
+              }"
+              role="treeitem"
+              :aria-level="flattenedRows[virtualRow.index].level"
+              :aria-expanded="flattenedRows[virtualRow.index].hasChildren ? flattenedRows[virtualRow.index].isExpanded : undefined"
+              :aria-selected="selectedOid === flattenedRows[virtualRow.index].node.oid && !isBookmarkParentKey(flattenedRows[virtualRow.index].node.parentOid)"
+              :tabindex="focusedRowKey === flattenedRows[virtualRow.index].key || (!focusedRowKey && virtualRow.index === 0) ? 0 : -1"
+              :data-row-key="flattenedRows[virtualRow.index].key"
+              :data-parent-oid="flattenedRows[virtualRow.index].node.parentOid"
+              :class="getNodeClass(flattenedRows[virtualRow.index].node)"
+              :style="{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRow.start}px)`,
+                paddingLeft: `${flattenedRows[virtualRow.index].level * 16 + 8}px`
+              }"
+              @focus="focusedRowKey = flattenedRows[virtualRow.index].key"
+              @keydown="handleTreeKeydown($event, flattenedRows[virtualRow.index], virtualRow.index)"
+              @click.left="handleClick(flattenedRows[virtualRow.index].node)"
+              @dblclick="handleDoubleClick(flattenedRows[virtualRow.index].node)"
+              @contextmenu.stop.prevent="handleContextMenu($event, flattenedRows[virtualRow.index].node)"
+            >
+              <button
+                v-if="flattenedRows[virtualRow.index].hasChildren"
+                type="button"
+                tabindex="-1"
+                class="expand-btn inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-high hover:text-surface-foreground cursor-pointer"
+                @click.stop="toggleNode(flattenedRows[virtualRow.index].node.oid)"
+              >
+                <UiIcon
+                  :name="flattenedRows[virtualRow.index].isExpanded ? 'expand_more' : 'chevron_right'"
+                  :size="18"
+                  class="expand-icon"
+                />
+              </button>
+              <span v-else class="expand-spacer"></span>
+
+              <UiIcon :name="getNodeIcon(flattenedRows[virtualRow.index].node)" :size="18" class="node-icon" />
+
+              <span class="node-name">{{ flattenedRows[virtualRow.index].node.displayName || flattenedRows[virtualRow.index].node.name }}</span>
+            </div>
+          </div>
         </div>
       </Pane>
       <Pane v-if="selectedNodeDetails" size="30" min-size="20">
