@@ -8,7 +8,6 @@ vi.mock('../../wailsjs/go/app/App')
 describe('MibManagerDialog.vue', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    // Mock confirm dialog
     global.confirm = vi.fn(() => true)
     ListMIBModules.mockResolvedValue([
       { name: 'BASE', nodeCount: 3, scalarCount: 1, tableCount: 0, columnCount: 0, typeCount: 2, skippedNodes: 0, missingImports: [] },
@@ -41,7 +40,7 @@ describe('MibManagerDialog.vue', () => {
 
   it('emits close event when close button is clicked', async () => {
     const wrapper = mount(MibManagerDialog)
-    await wrapper.find('md-icon-button[title="Close"]').trigger('click')
+    await wrapper.find('button[title="Close"]').trigger('click')
     expect(wrapper.emitted('close')).toBeTruthy()
   })
 
@@ -52,9 +51,10 @@ describe('MibManagerDialog.vue', () => {
       { name: 'IF-MIB', nodeCount: 12, scalarCount: 6, tableCount: 2, columnCount: 4, typeCount: 1, skippedNodes: 0, missingImports: [] }
     ])
     const wrapper = mount(MibManagerDialog)
-    await flushPromises() // for initial load
+    await flushPromises()
 
-    await wrapper.find('md-filled-button').trigger('click')
+    const loadBtn = wrapper.findAll('.actions-section button')[0]
+    await loadBtn.trigger('click')
     await flushPromises()
 
     expect(LoadMIBFile).toHaveBeenCalled()

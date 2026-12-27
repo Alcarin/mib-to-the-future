@@ -2,10 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TabsPanel from '../components/TabsPanel.vue'
 
-vi.mock('@material/web/tabs/tabs.js', () => ({}))
-vi.mock('@material/web/tabs/primary-tab.js', () => ({}))
-vi.mock('@material/web/iconbutton/icon-button.js', () => ({}))
-
 const baseTabs = [
   { id: 'log-1', title: 'Log 1', type: 'log', data: [{ message: 'entry' }] },
   { id: 'table-1', title: 'Table 1', type: 'table', data: [{ column: 'value' }] }
@@ -22,9 +18,6 @@ const mountPanel = (overrideProps = {}) => {
       stubs: {
         LogTab: { template: '<div class="log-tab-stub" />' },
         TableTab: { template: '<div class="table-tab-stub" />' },
-        'md-tabs': { template: '<div class="md-tabs" v-bind="$attrs"><slot /></div>' },
-        'md-primary-tab': { template: '<div class="md-primary-tab" v-bind="$attrs"><slot /></div>' },
-        'md-icon-button': { template: '<button class="md-icon-button" type="button" v-bind="$attrs"><slot /></button>' }
       }
     }
   })
@@ -62,12 +55,14 @@ describe('TabsPanel', () => {
     wrapper.unmount()
   })
 
-  it('emits update:activeTabId when handleTabChange runs', () => {
+  it('emits update:activeTabId when clicking a tab or calling handleTabChange', async () => {
     const wrapper = mountPanel()
 
-    wrapper.vm.handleTabChange({ target: { activeTabIndex: 1 } })
-
+    await wrapper.find('[data-testid="tab-table-1"]').trigger('click')
     expect(wrapper.emitted()['update:activeTabId'][0]).toEqual(['table-1'])
+
+    wrapper.vm.handleTabChange({ target: { activeTabIndex: 0 } })
+    expect(wrapper.emitted()['update:activeTabId'][1]).toEqual(['log-1'])
     wrapper.unmount()
   })
 

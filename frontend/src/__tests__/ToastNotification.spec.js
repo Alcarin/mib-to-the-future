@@ -15,7 +15,7 @@ describe('ToastNotification.vue', () => {
     })
 
     expect(wrapper.text()).toContain('Test message')
-    expect(wrapper.text()).toContain('check_circle')
+    expect(wrapper.find('[data-icon="check_circle"]').exists()).toBe(true)
   })
 
   it('emits close event after a timeout', async () => {

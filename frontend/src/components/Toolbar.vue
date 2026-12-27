@@ -8,8 +8,7 @@
  * @vue-event {string} cambia-tab - Emitted when a tab is clicked. The payload is the key of the tab to switch to.
  */
 import { useTheme } from '../composables/useTheme.js'
-import '@material/web/button/filled-tonal-button.js'
-import '@material/web/button/text-button.js'
+import { UiButton } from './ui'
 
 defineProps({ tabAttiva: String })
 defineEmits(['cambia-tab'])
@@ -17,45 +16,53 @@ const { theme, toggleTheme } = useTheme()
 </script>
 
 <template>
-  <header class="toolbar">
-    <div class="brand">
-      <span class="material-symbols-outlined logo">rocket_launch</span>
-      <span class="title">MIB to the Future</span>
+  <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-surface-container px-4 py-2.5 shadow-ds-sm">
+    <div class="flex items-center gap-2.5">
+      <UiIcon name="rocket_launch" class="text-primary" />
+      <span class="text-base font-bold tracking-tight text-surface-foreground">MIB to the Future</span>
     </div>
-    <nav class="toolbar-actions">
-      <md-filled-tonal-button v-if="tabAttiva === 'browser'" @click="$emit('cambia-tab', 'browser')">
-        <span slot="icon" class="material-symbols-outlined">folder_tree</span>
-        Browser MIB
-      </md-filled-tonal-button>
-      <md-text-button v-else @click="$emit('cambia-tab', 'browser')">
-        <span slot="icon" class="material-symbols-outlined">folder_tree</span>
-        Browser MIB
-      </md-text-button>
+    <nav class="flex flex-1 items-center gap-1.5 pl-4">
+      <UiButton
+        data-testid="nav-browser"
+        :variant="tabAttiva === 'browser' ? 'tonal' : 'ghost'"
+        size="sm"
+        @click="$emit('cambia-tab', 'browser')"
+      >
+        <UiIcon name="folder_tree" class="text-[17px]" />
+        <span>Browser MIB</span>
+      </UiButton>
 
-      <md-filled-tonal-button v-if="tabAttiva === 'query'" @click="$emit('cambia-tab', 'query')">
-        <span slot="icon" class="material-symbols-outlined">lan</span>
-        Query SNMP
-      </md-filled-tonal-button>
-      <md-text-button v-else @click="$emit('cambia-tab', 'query')">
-        <span slot="icon" class="material-symbols-outlined">lan</span>
-        Query SNMP
-      </md-text-button>
+      <UiButton
+        data-testid="nav-query"
+        :variant="tabAttiva === 'query' ? 'tonal' : 'ghost'"
+        size="sm"
+        @click="$emit('cambia-tab', 'query')"
+      >
+        <UiIcon name="lan" class="text-[17px]" />
+        <span>Query SNMP</span>
+      </UiButton>
 
-      <md-filled-tonal-button v-if="tabAttiva === 'log'" @click="$emit('cambia-tab', 'log')">
-        <span slot="icon" class="material-symbols-outlined">list_alt</span>
-        Log
-      </md-filled-tonal-button>
-      <md-text-button v-else @click="$emit('cambia-tab', 'log')">
-        <span slot="icon" class="material-symbols-outlined">list_alt</span>
-        Log
-      </md-text-button>
+      <UiButton
+        data-testid="nav-log"
+        :variant="tabAttiva === 'log' ? 'tonal' : 'ghost'"
+        size="sm"
+        @click="$emit('cambia-tab', 'log')"
+      >
+        <UiIcon name="list_alt" class="text-[17px]" />
+        <span>Log</span>
+      </UiButton>
 
-      <span style="flex-grow: 1;"></span>
+      <span class="flex-1" />
 
-      <md-text-button @click="toggleTheme">
-        <span slot="icon" class="material-symbols-outlined">brightness_6</span>
-        {{ theme === 'dark' ? 'Dark' : 'Light' }}
-      </md-text-button>
+      <UiButton
+        data-testid="theme-toggle"
+        variant="ghost"
+        size="sm"
+        @click="toggleTheme"
+      >
+        <UiIcon name="brightness_6" class="text-[17px]" />
+        <span>{{ theme === 'dark' ? 'Dark' : 'Light' }}</span>
+      </UiButton>
     </nav>
   </header>
 </template>

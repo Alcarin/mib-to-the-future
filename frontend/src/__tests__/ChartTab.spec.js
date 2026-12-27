@@ -17,37 +17,25 @@ vi.mock('echarts/core', () => ({
   init: echartsMocks.initMock
 }))
 
-vi.mock('@material/web/textfield/outlined-text-field.js', () => {
-  if (!customElements.get('md-outlined-text-field')) {
-    customElements.define('md-outlined-text-field', class extends HTMLElement {})
-  }
-  return {}
-})
-
-vi.mock('@material/web/button/filled-button.js', () => {
-  if (!customElements.get('md-filled-button')) {
-    customElements.define('md-filled-button', class extends HTMLElement {})
-  }
-  return {}
-})
-
-vi.mock('@material/web/switch/switch.js', () => {
-  if (!customElements.get('md-switch')) {
-    customElements.define('md-switch', class extends HTMLElement {
-      constructor() {
-        super()
-        this.selected = false
-      }
-    })
-  }
-  return {}
-})
-
 import ChartTab from '../components/ChartTab.vue'
 import { useChartPolling } from '../composables/useChartPolling'
 vi.mock('../composables/useChartPolling')
 
 const { initMock } = echartsMocks
+
+const UiSwitchStub = {
+  props: ['modelValue', 'disabled'],
+  emits: ['update:modelValue'],
+  template: `
+    <input
+      type="checkbox"
+      class="ui-switch-stub"
+      :checked="modelValue"
+      :disabled="disabled"
+      @change="$emit('update:modelValue', $event.target.checked)"
+    />
+  `,
+}
 
 const createComponent = (overrides = {}) => {
   return mount(ChartTab, {
@@ -74,6 +62,11 @@ const createComponent = (overrides = {}) => {
         version: 'v2c',
         ...overrides.hostConfig
       }
+    },
+    global: {
+      stubs: {
+        UiSwitch: UiSwitchStub,
+      },
     },
     attachTo: document.body
   })
@@ -127,10 +120,10 @@ describe('ChartTab', () => {
 
     expect(initMock).toHaveBeenCalledTimes(1)
 
-    const intervalField = wrapper.find('md-outlined-text-field')
+    const intervalField = wrapper.find('input[type="number"]')
     expect(intervalField.exists()).toBe(true)
 
-    const toggles = wrapper.findAll('md-switch')
+    const toggles = wrapper.findAll('.ui-switch-stub')
     expect(toggles).toHaveLength(4)
 
     wrapper.unmount()
@@ -177,7 +170,7 @@ describe('ChartTab', () => {
     const wrapper = createComponent()
     await flushPromises()
 
-    const actionButton = wrapper.find('md-filled-button')
+    const actionButton = wrapper.find('.chart-controls__action')
     await actionButton.trigger('click')
     await flushPromises()
 
@@ -195,26 +188,22 @@ describe('ChartTab', () => {
     const wrapper = createComponent()
     await flushPromises()
 
-    const toggles = wrapper.findAll('md-switch')
+    const toggles = wrapper.findAll('.ui-switch-stub')
     expect(toggles).toHaveLength(4)
 
-    // Log scale toggle
-    toggles[0].element.selected = true
-    toggles[0].element.dispatchEvent(new Event('change'))
+    await toggles[0].setValue(true)
     await flushPromises()
 
-    // Enable difference and clamp
-    toggles[1].element.selected = true
-    toggles[1].element.dispatchEvent(new Event('change'))
+    await toggles[1].setValue(true)
     await flushPromises()
 
-    toggles[3].element.selected = true
-    toggles[3].element.dispatchEvent(new Event('change'))
+    await toggles[3].setValue(true)
     await flushPromises()
 
-    // Switch to derivative (should disable difference)
-    toggles[2].element.selected = true
-    toggles[2].element.dispatchEvent(new Event('change'))
+    // Disable difference so derivative becomes enabled, then enable derivative
+    await toggles[1].setValue(false)
+    await flushPromises()
+    await toggles[2].setValue(true)
     await flushPromises()
 
     const events = wrapper.emitted('state-update') || []
@@ -261,8 +250,8 @@ describe('ChartTab', () => {
   it('displays an error message when polling fails', async () => {
     const lastError = ref(null)
     const startPollingMock = vi.fn().mockImplementation(() => {
-      lastError.value = { message: 'SNMP request failed: boom' };
-    });
+      lastError.value = { message: 'SNMP request failed: boom' }
+    })
 
     useChartPolling.mockReturnValueOnce({
       pollingInterval: ref(5),
@@ -284,7 +273,7 @@ describe('ChartTab', () => {
     const wrapper = createComponent()
     await flushPromises()
 
-    const actionButton = wrapper.find('md-filled-button')
+    const actionButton = wrapper.find('.chart-controls__action')
     await actionButton.trigger('click')
     await flushPromises()
 
@@ -295,8 +284,4 @@ describe('ChartTab', () => {
 
     wrapper.unmount()
   })
-});
-
-    
-
-    
+})

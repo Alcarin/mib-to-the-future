@@ -1,17 +1,15 @@
 <script setup>
 /**
  * @vue-component
- * @description Un componente per le notifiche toast.
+ * @description A themed toast notification component backed by semantic design tokens.
  *
- * @vue-prop {Object} notification - L'oggetto notifica.
- * @vue-prop {String} notification.message - Il messaggio da visualizzare.
- * @vue-prop {String} [notification.type=info] - Il tipo di notifica (info, success, error).
- *
- * @vue-event {void} close - Emesso quando la notifica deve essere chiusa.
+ * @vue-prop {Object} notification - Notification payload ({ message, type }).
+ * @vue-event {void} close - Emitted when the notification should be dismissed.
  */
-import { onMounted } from 'vue'
+import { onMounted, onBeforeUnmount, computed } from 'vue'
+import UiIcon from './ui/UiIcon.vue'
 
-defineProps({
+const props = defineProps({
   notification: {
     type: Object,
     required: true,
@@ -20,61 +18,53 @@ defineProps({
 
 const emit = defineEmits(['close'])
 
+let dismissTimer = null
 onMounted(() => {
-  setTimeout(() => emit('close'), 5000)
+  dismissTimer = setTimeout(() => emit('close'), 5000)
+})
+onBeforeUnmount(() => {
+  if (dismissTimer) clearTimeout(dismissTimer)
 })
 
-const icon = {
-  success: 'check_circle',
-  error: 'error',
-  info: 'info',
-}
+const iconName = computed(() => {
+  const map = {
+    success: 'check_circle',
+    error: 'error',
+    warning: 'warning',
+    info: 'info',
+  }
+  return map[props.notification.type] || 'info'
+})
+
+const variantClass = computed(() => {
+  switch (props.notification.type) {
+    case 'success':
+      return 'toast--success border-success/40 bg-success-soft text-success'
+    case 'error':
+      return 'toast--error border-danger/40 bg-danger-soft text-danger-soft-foreground'
+    case 'warning':
+      return 'toast--warning border-warning/40 bg-warning-soft text-warning'
+    default:
+      return 'toast--info border-primary/40 bg-primary-soft text-primary-soft-foreground'
+  }
+})
 </script>
 
 <template>
-  <div :class="['toast', `toast--${notification.type || 'info'}`]">
-    <span class="material-symbols-outlined">{{ icon[notification.type] || 'info' }}</span>
-    <p>{{ notification.message }}</p>
-    <button @click="emit('close')" class="close-btn">
-      <span class="material-symbols-outlined">close</span>
+  <div
+    role="status"
+    class="toast ui-popover-enter mt-3 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm shadow-ds-md"
+    :class="variantClass"
+  >
+    <UiIcon :name="iconName" :size="18" class="shrink-0" />
+    <p class="m-0 flex-1 leading-snug">{{ notification.message }}</p>
+    <button
+      type="button"
+      aria-label="Close notification"
+      class="close-btn inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-70 transition-opacity hover:opacity-100"
+      @click="emit('close')"
+    >
+      <UiIcon name="close" :size="15" />
     </button>
   </div>
 </template>
-
-<style scoped>
-.toast {
-  display: flex;
-  align-items: center;
-  padding: 16px;
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  color: white;
-  margin-top: 16px;
-}
-
-.toast--info {
-  background-color: #2196f3;
-}
-
-.toast--success {
-  background-color: #4caf50;
-}
-
-.toast--error {
-  background-color: #f44336;
-}
-
-.toast p {
-  margin: 0;
-  margin-left: 16px;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  color: white;
-  cursor: pointer;
-  margin-left: auto;
-  padding: 0;
-}
-</style>

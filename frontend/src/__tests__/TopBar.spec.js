@@ -1,8 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import TopBar from '../components/TopBar.vue'
 
-// Mock child components and Material Web Components
 const HostSettingsModal = {
   props: ['show', 'host'],
   template: '<div v-if="show" class="host-settings-modal-stub"></div>',
@@ -13,85 +12,95 @@ const PreferencesModal = {
   template: '<div v-if="show" class="preferences-modal-stub"></div>',
 }
 
-vi.mock('@material/web/button/outlined-button.js', () => ({}))
-vi.mock('@material/web/button/filled-button.js', () => ({}))
-vi.mock('@material/web/iconbutton/icon-button.js', () => ({}))
-vi.mock('@material/web/textfield/outlined-text-field.js', () => ({}))
-vi.mock('@material/web/select/outlined-select.js', () => ({}))
-vi.mock('@material/web/select/select-option.js', () => ({}))
-vi.mock('@material/web/menu/menu.js', () => ({ setup: () => ({ open: false }) }))
-vi.mock('@material/web/menu/menu-item.js', () => ({}))
-vi.mock('@material/web/divider/divider.js', () => ({}))
+const UiSelectStub = {
+  props: ['modelValue', 'options', 'label'],
+  emits: ['update:modelValue', 'change'],
+  template: `
+    <select :value="modelValue" @change="$emit('update:modelValue', $event.target.value); $emit('change', $event.target.value)">
+      <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+    </select>
+  `,
+}
+
+const UiDropdownMenuStub = {
+  template: '<div class="dropdown-stub"><slot name="trigger" /><slot /></div>',
+}
+
+const UiDropdownMenuItemStub = {
+  emits: ['select'],
+  template: '<button type="button" class="dropdown-item-stub" @click="$emit(\'select\')"><slot /></button>',
+}
+
+const UiDropdownMenuSeparatorStub = {
+  template: '<hr />',
+}
 
 describe('TopBar.vue', () => {
   const host = { address: 'localhost', port: 161, community: 'public', version: 'v2c' }
 
+  const globalStubs = {
+    HostSettingsModal,
+    PreferencesModal,
+    UiSelect: UiSelectStub,
+    UiDropdownMenu: UiDropdownMenuStub,
+    UiDropdownMenuItem: UiDropdownMenuItemStub,
+    UiDropdownMenuSeparator: UiDropdownMenuSeparatorStub,
+  }
+
   it('emits update events when inputs are changed', async () => {
     const wrapper = mount(TopBar, {
       props: { host, selectedOid: '.1.3.6', operation: 'get' },
-      global: { stubs: { HostSettingsModal, PreferencesModal } },
+      global: { stubs: globalStubs },
     })
 
     // Host
-    const hostInput = wrapper.find('md-outlined-text-field[label="Host"]');
-    const hostInputEl = hostInput.element;
-    hostInputEl.value = '127.0.0.1';
-    hostInputEl.dispatchEvent(new Event('input', { bubbles: true }));
-    await flushPromises();
+    const hostInput = wrapper.find('[data-testid="host-input"]')
+    await hostInput.setValue('127.0.0.1')
+    await flushPromises()
     expect(wrapper.emitted('update:host')[0][0].address).toBe('127.0.0.1')
 
     // OID
-    const oidInput = wrapper.find('md-outlined-text-field[label="OID"]');
-    const oidInputEl = oidInput.element;
-    oidInputEl.value = '.1.3.6.1.2';
-    oidInputEl.dispatchEvent(new Event('input', { bubbles: true }));
-    await flushPromises();
+    const oidInput = wrapper.find('[data-testid="oid-input"]')
+    await oidInput.setValue('.1.3.6.1.2')
+    await flushPromises()
     expect(wrapper.emitted('update:selectedOid')[0]).toEqual(['.1.3.6.1.2'])
 
     // Operation
-    const opSelect = wrapper.find('md-outlined-select');
-    const opSelectEl = opSelect.element;
-    opSelectEl.value = 'walk';
-    opSelectEl.dispatchEvent(new Event('change', { bubbles: true }));
-    await flushPromises();
+    const opSelect = wrapper.find('select')
+    await opSelect.setValue('walk')
+    await flushPromises()
     expect(wrapper.emitted('update:operation')[0]).toEqual(['walk'])
   })
 
   it('emits execute event when execute button is clicked', async () => {
     const wrapper = mount(TopBar, {
       props: { host, selectedOid: '.1.3.6', operation: 'get' },
-      global: { stubs: { HostSettingsModal, PreferencesModal } },
+      global: { stubs: globalStubs },
     })
 
-    await wrapper.find('md-filled-button').trigger('click')
+    await wrapper.find('[data-testid="execute-btn"]').trigger('click')
     expect(wrapper.emitted('execute')).toBeTruthy()
   })
 
   it('opens the host settings modal', async () => {
     const wrapper = mount(TopBar, {
       props: { host, selectedOid: '.1.3.6', operation: 'get' },
-      global: { stubs: { HostSettingsModal, PreferencesModal } },
+      global: { stubs: globalStubs },
     })
 
     expect(wrapper.find('.host-settings-modal-stub').exists()).toBe(false)
-    await wrapper.find('md-icon-button[title="Host Settings"]').trigger('click')
+    await wrapper.find('[data-testid="host-settings-btn"]').trigger('click')
     expect(wrapper.find('.host-settings-modal-stub').exists()).toBe(true)
   })
 
   it('opens the preferences modal', async () => {
     const wrapper = mount(TopBar, {
       props: { host, selectedOid: '.1.3.6', operation: 'get' },
-      global: { stubs: { HostSettingsModal, PreferencesModal } },
+      global: { stubs: globalStubs },
     })
 
-    // Mock menu open state
-    wrapper.vm.$refs.fileMenu.open = true
-    await wrapper.vm.$nextTick()
-
     expect(wrapper.find('.preferences-modal-stub').exists()).toBe(false)
-    // Find the menu item for preferences and click it
-    const menuItems = wrapper.findAll('md-menu-item')
-    const prefsItem = menuItems.find(item => item.text().includes('Preferences'))
+    const prefsItem = wrapper.findAll('.dropdown-item-stub').find(item => item.text().includes('Preferences'))
     await prefsItem.trigger('click')
 
     expect(wrapper.find('.preferences-modal-stub').exists()).toBe(true)
@@ -108,11 +117,10 @@ describe('TopBar.vue', () => {
           { address: 'server.lab', port: 161, community: 'public', version: 'v2c' }
         ]
       },
-      global: { stubs: { HostSettingsModal, PreferencesModal } },
+      global: { stubs: globalStubs },
     })
 
-    const hostField = wrapper.find('md-outlined-text-field[label="Host"]')
-    await hostField.trigger('focusin')
+    await wrapper.find('[data-testid="host-input"]').trigger('focus')
     await flushPromises()
 
     const suggestions = wrapper.findAll('button.host-suggestion__select')
@@ -141,14 +149,13 @@ describe('TopBar.vue', () => {
           { address: 'router.local', port: 162, community: 'private', version: 'v3' }
         ]
       },
-      global: { stubs: { HostSettingsModal, PreferencesModal } },
+      global: { stubs: globalStubs },
     })
 
-    const hostField = wrapper.find('md-outlined-text-field[label="Host"]')
-    await hostField.trigger('focusin')
+    await wrapper.find('[data-testid="host-input"]').trigger('focus')
     await flushPromises()
 
-    const deleteButton = wrapper.find('md-icon-button.host-suggestion__delete')
+    const deleteButton = wrapper.find('.host-suggestion__delete')
     expect(deleteButton.exists()).toBe(true)
 
     await deleteButton.trigger('click')

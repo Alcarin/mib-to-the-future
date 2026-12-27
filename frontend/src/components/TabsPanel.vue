@@ -7,19 +7,17 @@
  * @vue-prop {Array} tabs - The array of tab objects to display.
  * @vue-prop {String} activeTabId - The ID of the currently active tab.
  *
- * @vue-event {Array} update:tabs - Emitted when the tabs array is updated (e.g., reordered). The payload is the new tabs array.
- * @vue-event {string} update:activeTabId - Emitted when the active tab changes. The payload is the ID of the new active tab.
+ * @vue-event {Array} update:tabs - Emitted when the tabs array is updated (e.g., reordered).
+ * @vue-event {string} update:activeTabId - Emitted when the active tab changes.
  * @vue-event {void} add-tab - Emitted to request the creation of a new tab.
- * @vue-event {string} close-tab - Emitted to request the closing of a tab. The payload is the ID of the tab to close.
- * @vue-event {object} rename-tab - Emitted to request renaming a tab. The payload is an object with `id` and `title`.
+ * @vue-event {string} close-tab - Emitted to request the closing of a tab.
+ * @vue-event {object} rename-tab - Emitted to request renaming a tab.
  */
 import { computed, ref } from 'vue'
 import LogTab from './LogTab.vue'
 import TableTab from './TableTab.vue'
 import ChartTab from './ChartTab.vue'
-import '@material/web/tabs/tabs.js'
-import '@material/web/tabs/primary-tab.js'
-import '@material/web/iconbutton/icon-button.js'
+import { UiButton } from './ui'
 
 const props = defineProps({
   tabs: Array,
@@ -75,39 +73,24 @@ const tabComponentProps = computed(() => {
 const draggedTabId = ref(null)
 const dragOverIndex = ref(null)
 const isDragging = ref(false)
-const activeTabIndex = computed(() => props.tabs.findIndex(t => t.id === props.activeTabId))
 
-/**
- * @function closeTab
- * @description Emits an event to request closing a tab.
- * @param {string} tabId - The ID of the tab to close.
- */
 const closeTab = (tabId) => {
   emit('close-tab', tabId)
 }
-/**
- * @function handleTabChange
- * @description Handles the active tab change.
- * @param {Event} event - The tab change event.
- */
+
+const selectTab = (tabId) => {
+  emit('update:activeTabId', tabId)
+}
+
 const handleTabChange = (event) => {
-  if (event.target.activeTabIndex === undefined) return;
+  if (event.target.activeTabIndex === undefined) return
   emit('update:activeTabId', props.tabs[event.target.activeTabIndex].id)
 }
 
-/**
- * @function addTab
- * @description Emits an event to request adding a new tab.
- */
 const addTab = () => {
   emit('add-tab')
 }
 
-/**
- * @function handleDragStart
- * @description Handles the start of a tab drag operation.
- * @param {string} tabId - The ID of the dragged tab.
- */
 const handleDragStart = (tabId, event) => {
   draggedTabId.value = tabId
   isDragging.value = true
@@ -116,11 +99,6 @@ const handleDragStart = (tabId, event) => {
   }
 }
 
-/**
- * @function handleDrop
- * @description Handles dropping a dragged tab to reorder it.
- * @param {number} targetIndex - The target index of the tab.
- */
 const handleDrop = (targetIndex) => {
   if (draggedTabId.value === null) return
 
@@ -137,39 +115,20 @@ const handleDrop = (targetIndex) => {
   isDragging.value = false
 }
 
-/**
- * @function handleDragEnd
- * @description Handles the end of a drag operation.
- */
 const handleDragEnd = () => {
   draggedTabId.value = null
   dragOverIndex.value = null
   isDragging.value = false
 }
 
-/**
- * @function handleDragOver
- * @description Handles the dragover event to indicate the drop position.
- * @param {number} index - The index being dragged over.
- */
 const handleDragOver = (index) => {
   dragOverIndex.value = index
 }
 
-/**
- * @function handleTabsContainerDragLeave
- * @description Resets the dragover index when leaving the tabs area.
- */
 const handleTabsContainerDragLeave = () => {
-  // This event fires when leaving the entire tabs container
   dragOverIndex.value = null
 }
 
-/**
- * @function handleLogEntrySelect
- * @description Propagates the log entry selection event to the parent component.
- * @param {object} payload - Selection details.
- */
 const handleLogEntrySelect = (payload) => {
   emit('log-entry-select', payload)
 }
@@ -219,75 +178,101 @@ const finishRenaming = (tabId) => {
 
 const vFocus = {
   mounted: (el) => {
-    el.focus();
-    el.select();
+    el.focus()
+    el.select()
   }
 }
+
+defineExpose({ handleTabChange })
 </script>
 
 <template>
-  <div class="tabs-panel">
+  <div class="flex h-full flex-col bg-surface-container">
     <!-- Tab Headers -->
-    <div class="tabs-header">
-      <md-tabs
-        @change="handleTabChange"
+    <div class="flex items-center border-b border-border bg-surface-low pr-2">
+      <div
+        role="tablist"
+        class="flex flex-1 items-center overflow-x-auto"
         :class="{ 'is-dragging-tab': isDragging }"
-        :active-tab-index="activeTabIndex"
         @dragend="handleDragEnd"
         @dragleave="handleTabsContainerDragLeave"
       >
-        <md-primary-tab
+        <div
           v-for="(tab, index) in tabs"
           :key="tab.id"
-          :data-testid="`tab-${tab.id}`"
-          :class="{
-            'dragging': tab.id === draggedTabId,
-            'drag-over': index === dragOverIndex,
-            'polling-active': tab.type === 'chart' && tab.chartState?.isPolling
-          }"
+          role="tab"
+          :aria-selected="tab.id === activeTabId"
           :aria-label="tab.title"
+          :data-testid="`tab-${tab.id}`"
           draggable="true"
+          class="group relative flex h-10 max-w-[230px] shrink-0 cursor-pointer select-none items-center gap-2 border-r border-border/60 px-3 text-sm transition-colors"
+          :class="[
+            tab.id === activeTabId
+              ? 'bg-surface-container font-medium text-surface-foreground'
+              : 'bg-surface-low text-muted hover:bg-surface-high/60 hover:text-surface-foreground',
+            tab.id === draggedTabId ? 'opacity-50' : '',
+            index === dragOverIndex ? 'border-l-2 border-l-primary bg-surface-high' : '',
+            tab.type === 'chart' && tab.chartState?.isPolling ? 'polling-active' : '',
+          ]"
+          @click="selectTab(tab.id)"
           @dragstart.stop="handleDragStart(tab.id, $event)"
           @dragover.prevent="handleDragOver(index)"
           @drop="handleDrop(index)"
           @dblclick="startRenaming(tab)"
         >
-          <div class="tab-content-wrapper">
-            <span 
-              class="material-symbols-outlined tab-icon"
-              slot="icon"
-            >
-              {{ resolveTabIcon(tab) }}
-            </span>
-            <input
-              v-if="renamingTabId === tab.id"
-              type="text"
-              class="tab-title-input"
-              v-model="editedTitle"
-              @blur.stop="finishRenaming(tab.id)"
-              @keydown.enter.stop="finishRenaming(tab.id)"
-              @keydown.esc="renamingTabId = null"
-              v-focus
-            />
-            <span v-else class="tab-title">{{ tab.title }}</span>
-            <md-icon-button
-              v-if="tabs.length > 1"
-              class="close-tab-btn"
-              @click.stop="closeTab(tab.id)"
-            >
-              <span class="material-symbols-outlined">close</span>
-            </md-icon-button>
-          </div>
-        </md-primary-tab>
-      </md-tabs>
-      
-      <md-icon-button class="add-tab-btn" @click="addTab" title="Add new log tab">
-        <span class="material-symbols-outlined">add</span>
-      </md-icon-button>
+          <!-- Active indicator bar -->
+          <span
+            v-if="tab.id === activeTabId"
+            class="absolute bottom-0 left-0 right-0 h-[2px] bg-primary"
+          />
+
+          <UiIcon
+            :name="resolveTabIcon(tab)"
+            :size="16"
+            class="tab-icon shrink-0"
+            :class="tab.id === activeTabId ? 'text-primary' : 'text-muted'"
+          />
+
+          <input
+            v-if="renamingTabId === tab.id"
+            v-model="editedTitle"
+            v-focus
+            type="text"
+            class="tab-title-input w-full min-w-[60px] rounded border border-primary bg-surface px-1.5 py-0.5 text-sm text-surface-foreground outline-none"
+            @click.stop
+            @blur.stop="finishRenaming(tab.id)"
+            @keydown.enter.stop="finishRenaming(tab.id)"
+            @keydown.esc="renamingTabId = null"
+          />
+          <span v-else class="tab-title truncate">{{ tab.title }}</span>
+
+          <button
+            v-if="tabs.length > 1"
+            type="button"
+            aria-label="Close tab"
+            class="close-tab-btn ml-1 -mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-muted transition-all hover:bg-danger-soft hover:text-danger cursor-pointer"
+            :class="tab.id === activeTabId ? 'opacity-70 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'"
+            @click.stop="closeTab(tab.id)"
+          >
+            <UiIcon name="close" class="text-[15px]" />
+          </button>
+        </div>
+      </div>
+
+      <UiButton
+        variant="ghost"
+        size="icon-sm"
+        class="add-tab-btn ml-1 shrink-0"
+        title="Add new log tab"
+        aria-label="Add new log tab"
+        @click="addTab"
+      >
+        <UiIcon name="add" class="text-[18px]" />
+      </UiButton>
     </div>
 
     <!-- Tab Content -->
-    <div class="tab-content">
+    <div class="flex-1 overflow-hidden bg-surface-container">
       <KeepAlive>
         <component
           :is="activeComponent"
@@ -303,112 +288,22 @@ const vFocus = {
 </template>
 
 <style scoped>
-.tabs-panel {
-  display: flex;
-  flex-direction: column;
-  background-color: var(--md-sys-color-surface-container);
-  height: 100%; /* Occupies the full height of its grid container */
-}
-
-.tabs-header {
-  display: flex;
-  align-items: center;
-  background-color: var(--md-sys-color-surface-container-low);
-  padding-right: var(--spacing-sm);
-}
-
-md-tabs {
-  flex-grow: 1;
-  --md-tabs-container-color: var(--md-sys-color-surface-container-low);
-  --md-primary-tab-container-color: var(--md-sys-color-surface-container-low);
-}
-
-md-primary-tab {
-  max-width: 250px;
-  --md-primary-tab-container-height: 48px;
-}
-
-.is-dragging-tab md-primary-tab * {
-  /* Prevent children from stealing drag events */
+.is-dragging-tab [role="tab"] * {
   pointer-events: none;
 }
 
-md-primary-tab[draggable="true"] {
-  cursor: grab;
-}
-
-md-primary-tab.dragging {
-  opacity: 0.5;
-}
-
-md-primary-tab.drag-over {
-  border-left: 2px solid var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-surface-container-high);
-}
-
-
-.tab-content-wrapper {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.tab-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tab-title-input {
-  background-color: var(--md-sys-color-surface-container-highest);
-  color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-primary);
-  border-radius: 4px;
-  padding: 2px 6px;
-  margin: -2px -6px;
-  font-family: inherit;
-  font-size: inherit;
-  width: 100%;
-  outline: none;
-}
-
-.close-tab-btn {
-  opacity: 0;
-  transition: opacity 0.15s ease;
-  --md-icon-button-icon-size: 18px;
-  margin-left: var(--spacing-sm);
-  margin-right: -8px; /* Compensate for button padding */
-}
-
-md-primary-tab:hover .close-tab-btn {
-  opacity: 1;
-}
-
-.close-tab-btn:hover {
-  --md-icon-button-hover-state-layer-color: var(--md-sys-color-error);
-  --md-icon-button-pressed-state-layer-color: var(--md-sys-color-error);
-}
-
-.add-tab-btn {
-  flex-shrink: 0;
-}
-
-.tab-content {
-  flex: 1;
-  overflow: hidden;
-  background-color: var(--md-sys-color-surface-container);
-}
-
 .polling-active .tab-icon {
-  animation: bounce 0.7s ease-in-out infinite;
+  animation: tab-pulse 1.2s ease-in-out infinite;
 }
 
-@keyframes bounce {
+@keyframes tab-pulse {
   0%, 100% {
-    transform: translateY(+6px);
+    opacity: 1;
+    transform: scale(1);
   }
   50% {
-    transform: translateY(-6px);
+    opacity: 0.45;
+    transform: scale(0.92);
   }
 }
 </style>

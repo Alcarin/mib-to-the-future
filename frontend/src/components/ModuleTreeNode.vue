@@ -34,12 +34,12 @@ const handleToggle = (event) => {
 <template>
   <li class="module-tree-node">
     <div class="module-tree-row" :style="{ paddingLeft: `${level * 16}px` }" @click="handleToggle">
-      <span
+      <UiIcon
         v-if="hasChildren"
-        class="material-symbols-outlined toggle-icon"
-      >
-        {{ isExpanded ? 'expand_more' : 'chevron_right' }}
-      </span>
+        :name="isExpanded ? 'expand_more' : 'chevron_right'"
+        :size="16"
+        class="toggle-icon"
+      />
       <span v-else class="toggle-icon toggle-icon--placeholder"></span>
       <span class="module-tree-name">{{ node.name || node.oid }}</span>
     </div>

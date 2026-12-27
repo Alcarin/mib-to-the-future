@@ -19,12 +19,7 @@ import {
 import { useNotifications } from '../composables/useNotifications'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import ModuleTreeNode from './ModuleTreeNode.vue'
-import '@material/web/button/filled-button.js'
-import '@material/web/button/outlined-button.js'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/labs/card/elevated-card.js'
-import '@material/web/list/list.js'
-import '@material/web/list/list-item.js'
+import { UiButton } from './ui'
 
 const emit = defineEmits(['mib-loaded', 'close'])
 
@@ -206,50 +201,50 @@ onMounted(() => {
   <div class="mib-manager-dialog">
     <div class="dialog-header">
       <h2 class="dialog-title">
-        <span class="material-symbols-outlined">folder_open</span>
+        <UiIcon name="folder_open" />
         MIB Manager
       </h2>
-      <md-icon-button @click="emit('close')" title="Close">
-        <span class="material-symbols-outlined">close</span>
-      </md-icon-button>
+      <UiButton variant="ghost" size="icon" @click="emit('close')" title="Close" aria-label="Close">
+        <UiIcon name="close" class="text-[20px]" />
+      </UiButton>
     </div>
 
     <div class="dialog-content">
       <div class="stats-section">
-        <md-elevated-card class="stat-card">
+        <div class="stat-card rounded-xl border border-border bg-surface shadow-ds-sm">
           <div class="stat-value">{{ stats.modules || 0 }}</div>
           <div class="stat-label">Modules</div>
-        </md-elevated-card>
-        <md-elevated-card class="stat-card">
+        </div>
+        <div class="stat-card rounded-xl border border-border bg-surface shadow-ds-sm">
           <div class="stat-value">{{ stats.total_nodes || 0 }}</div>
           <div class="stat-label">Total Nodes</div>
-        </md-elevated-card>
-        <md-elevated-card class="stat-card">
+        </div>
+        <div class="stat-card rounded-xl border border-border bg-surface shadow-ds-sm">
           <div class="stat-value">{{ stats.scalar || 0 }}</div>
           <div class="stat-label">Scalars</div>
-        </md-elevated-card>
-        <md-elevated-card class="stat-card">
+        </div>
+        <div class="stat-card rounded-xl border border-border bg-surface shadow-ds-sm">
           <div class="stat-value">{{ stats.table || 0 }}</div>
           <div class="stat-label">Tables</div>
-        </md-elevated-card>
+        </div>
       </div>
 
       <div class="actions-section">
-        <md-filled-button @click="handleLoadMIB" :disabled="loading">
-          <span slot="icon" class="material-symbols-outlined">add</span>
-          Load MIB Files
-        </md-filled-button>
-        <md-outlined-button @click="loadModules">
-          <span slot="icon" class="material-symbols-outlined">refresh</span>
-          Refresh
-        </md-outlined-button>
+        <UiButton variant="primary" size="md" @click="handleLoadMIB" :disabled="loading">
+          <UiIcon name="add" class="text-[18px]" />
+          <span>Load MIB Files</span>
+        </UiButton>
+        <UiButton variant="outline" size="md" @click="loadModules">
+          <UiIcon name="refresh" class="text-[18px]" />
+          <span>Refresh</span>
+        </UiButton>
       </div>
 
       <div class="dialog-body">
-        <md-elevated-card class="module-tree-panel">
+        <div class="module-tree-panel rounded-xl border border-border bg-surface shadow-ds-sm">
           <div class="module-tree-header">
             <div class="module-tree-title">
-              <span class="material-symbols-outlined">account_tree</span>
+              <UiIcon name="account_tree" />
               <div>
                 <p class="module-tree-heading">{{ selectedModuleName || 'Select a module' }}</p>
                 <p v-if="selectedModulePath" class="module-tree-subheading">{{ selectedModulePath }}</p>
@@ -276,19 +271,21 @@ onMounted(() => {
                 <span class="metric-label">Types</span>
                 <span class="metric-value">{{ moduleStatsComputed.typeCount }}</span>
               </div>
-              <md-outlined-button
+              <UiButton
                 v-if="selectedModuleSummary && selectedModuleSummary.name !== 'BASE'"
+                variant="outline"
+                size="sm"
                 class="module-delete-btn"
                 @click="handleDeleteModule(selectedModuleSummary.name)"
               >
-                <span slot="icon" class="material-symbols-outlined">delete</span>
-                Module
-              </md-outlined-button>
+                <UiIcon name="delete" class="text-[16px]" />
+                <span>Module</span>
+              </UiButton>
             </div>
           </div>
 
           <div v-if="hasModuleWarnings" class="module-alert">
-            <span class="material-symbols-outlined module-alert-icon">warning</span>
+            <UiIcon name="warning" class="module-alert-icon" />
             <div class="module-alert-content">
               <p v-if="moduleStatsComputed.skippedNodes">
                 {{ moduleStatsComputed.skippedNodes }} nodes skipped due to unresolved dependencies.
@@ -301,19 +298,19 @@ onMounted(() => {
 
           <div class="module-tree-body">
             <div v-if="moduleDetailsLoading" class="module-tree-status">
-              <span class="material-symbols-outlined spinner">autorenew</span>
+              <UiIcon name="autorenew" class="spinner" />
               <p>Loading module tree...</p>
             </div>
             <div v-else-if="moduleDetailsError" class="module-tree-status module-tree-status--error">
-              <span class="material-symbols-outlined">error</span>
+              <UiIcon name="error" />
               <p>{{ moduleDetailsError.message }}</p>
             </div>
             <div v-else-if="!selectedModuleName" class="module-tree-status">
-              <span class="material-symbols-outlined">info</span>
+              <UiIcon name="info" />
               <p>Select a module to inspect its MIB tree.</p>
             </div>
             <div v-else-if="moduleTree.length === 0" class="module-tree-status">
-              <span class="material-symbols-outlined">park</span>
+              <UiIcon name="park" />
               <p>No nodes stored for this module.</p>
             </div>
             <ul v-else class="module-tree-list">
@@ -326,28 +323,28 @@ onMounted(() => {
               />
             </ul>
           </div>
-        </md-elevated-card>
+        </div>
 
         <div class="modules-section">
           <div class="modules-header">
             <span class="modules-title">Loaded Modules</span>
           </div>
           <div v-if="modules.length === 0" class="empty-state">
-            <span class="material-symbols-outlined">inbox</span>
+            <UiIcon name="inbox" />
             <p>No MIB modules loaded</p>
             <p class="empty-subtext">Click "Load MIB Files" to add modules</p>
           </div>
 
           <div v-else class="modules-list" aria-label="Loaded MIB modules">
-            <md-elevated-card
+            <div
               v-for="module in modules"
               :key="module.name"
-              class="module-item-card"
+              class="module-item-card rounded-xl border border-border bg-surface shadow-ds-sm"
               :class="{ 'module-item-card--active': module.name === selectedModuleName }"
               @click="selectModule(module.name)"
             >
               <span class="module-list-headline">{{ module.name }}</span>
-            </md-elevated-card>
+            </div>
           </div>
         </div>
       </div>
@@ -361,7 +358,7 @@ onMounted(() => {
   flex-direction: column;
   background-color: var(--md-sys-color-surface-container);
   border-radius: var(--border-radius-xl);
-  box-shadow: var(--md-sys-elevation-3);
+  box-shadow: var(--shadow-lg);
   width: 900px;
   max-width: 90vw;
   max-height: 85vh;
@@ -534,7 +531,7 @@ onMounted(() => {
 .module-tree-status {
   display: flex;
   flex-direction: column;
-  align.items: center;
+  align-items: center;
   justify-content: center;
   gap: 8px;
   color: var(--md-sys-color-on-surface-variant);

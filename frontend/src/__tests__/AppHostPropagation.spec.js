@@ -151,7 +151,7 @@ vi.mock('../composables/useSnmp', () => ({
 }))
 
 vi.mock('../composables/useTheme', () => ({
-  useTheme: vi.fn()
+  useTheme: () => ({ theme: { value: 'dark' } })
 }))
 
 vi.mock('../composables/useNotifications', () => ({

@@ -9,8 +9,7 @@
  */
 import { ref, onBeforeUnmount } from 'vue'
 import { gsap } from 'gsap'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/textfield/outlined-text-field.js'
+import { UiInput } from './ui'
 
 const props = defineProps({
   search: {
@@ -336,14 +335,17 @@ onBeforeUnmount(() => {
       />
       <span ref="titleTextEl" class="title-text">MIB to the Future</span>
     </h2>
-    <md-outlined-text-field
+    <UiInput
+      data-testid="mib-search-input"
       class="search-input"
       placeholder="Search OID or name..."
-      :value="props.search"
+      :model-value="props.search"
       @input="updateSearch"
     >
-      <span slot="leading-icon" class="material-symbols-outlined">search</span>
-    </md-outlined-text-field>
+      <template #leading>
+        <UiIcon name="search" class="text-[18px]" />
+      </template>
+    </UiInput>
   </div>
 </template>
 

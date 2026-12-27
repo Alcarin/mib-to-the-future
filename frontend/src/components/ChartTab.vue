@@ -10,10 +10,7 @@
  * @vue-event {object} state-update - Emesso ogni volta che lo stato del grafico cambia.
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount, onActivated, nextTick } from 'vue'
-import '@material/web/textfield/outlined-text-field.js'
-import '@material/web/button/filled-button.js'
-import '@material/web/switch/switch.js'
-import '@material/web/iconbutton/icon-button.js'
+import { UiButton, UiInput, UiSwitch } from './ui'
 import { SaveCSVFile } from '../../wailsjs/go/app/App'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -658,73 +655,81 @@ defineExpose({ exportSamples })
 
     <section class="chart-controls">
       <div class="chart-controls__left">
-        <md-outlined-text-field
-          label="Interval (s)"
-          type="number"
-          min="1"
-          step="1"
-          :value="intervalInput"
-          @input="handleIntervalInput"
-          @change="commitIntervalInput"
-          @blur="commitIntervalInput"
-          @keydown.enter.prevent="commitIntervalInput"
-        >
-          <span class="material-symbols-outlined" slot="leading-icon">schedule</span>
-        </md-outlined-text-field>
+        <div class="w-32">
+          <UiInput
+            label="Interval (s)"
+            type="number"
+            min="1"
+            step="1"
+            mono
+            :model-value="intervalInput"
+            @input="handleIntervalInput"
+            @change="commitIntervalInput"
+            @blur="commitIntervalInput"
+            @keydown.enter.prevent="commitIntervalInput"
+          >
+            <template #leading>
+              <UiIcon name="schedule" class="text-[16px]" />
+            </template>
+          </UiInput>
+        </div>
 
-        <md-filled-button
+        <UiButton
           class="chart-controls__action"
+          :variant="isPolling ? 'danger' : 'primary'"
+          size="md"
           @click="togglePolling"
         >
-          <span class="material-symbols-outlined" slot="icon">
-            {{ isPolling ? 'stop' : 'play_arrow' }}
-          </span>
-          {{ isPolling ? 'Stop' : 'Play' }}
-        </md-filled-button>
+          <UiIcon :name="isPolling ? 'stop' : 'play_arrow'" :size="18" />
+          <span>{{ isPolling ? 'Stop' : 'Play' }}</span>
+        </UiButton>
       </div>
 
       <div class="chart-controls__right">
         <div class="chart-controls__toggles">
           <label class="chart-toggle">
-            <md-switch
-              :selected="useLogScale"
-              @change="handleLogScaleToggle"
-            ></md-switch>
+            <UiSwitch
+              :model-value="useLogScale"
+              @update:model-value="(val) => handleLogScaleToggle({ target: { selected: val } })"
+            />
             <span>Log scale</span>
           </label>
           <label class="chart-toggle">
-            <md-switch
-              :selected="useDifference"
+            <UiSwitch
+              :model-value="useDifference"
               :disabled="useDerivative"
-              @change="handleDifferenceToggle"
-            ></md-switch>
+              @update:model-value="(val) => handleDifferenceToggle({ target: { selected: val } })"
+            />
             <span>Difference</span>
           </label>
           <label class="chart-toggle">
-            <md-switch
-              :selected="useDerivative"
+            <UiSwitch
+              :model-value="useDerivative"
               :disabled="useDifference"
-              @change="handleDerivativeToggle"
-            ></md-switch>
+              @update:model-value="(val) => handleDerivativeToggle({ target: { selected: val } })"
+            />
             <span>Derivative</span>
           </label>
           <label class="chart-toggle">
-            <md-switch
-              :selected="enforceNonNegative"
+            <UiSwitch
+              :model-value="enforceNonNegative"
               :disabled="!(useDifference || useDerivative)"
-              @change="handleNonNegativeToggle"
-            ></md-switch>
+              @update:model-value="(val) => handleNonNegativeToggle({ target: { selected: val } })"
+            />
             <span>Clamp non-negative</span>
           </label>
         </div>
-        <md-icon-button
+        <UiButton
+          variant="ghost"
+          size="icon-sm"
           class="chart-controls__export"
           @click="exportSamples"
           :disabled="!hasSamples"
           title="Export to CSV"
+          aria-label="Export to CSV"
         >
-          <span class="material-symbols-outlined">download</span>
-        </md-icon-button>
+          <UiIcon name="download" class="text-[18px]" />
+        </UiButton>
       </div>
     </section>
 
@@ -747,7 +752,7 @@ defineExpose({ exportSamples })
         </span>
       </div>
       <div v-if="lastError && lastError.message" class="chart-error">
-        <span class="material-symbols-outlined">error</span>
+        <UiIcon name="error" />
         <span>{{ lastError.message }}</span>
       </div>
     </footer>
@@ -840,19 +845,11 @@ defineExpose({ exportSamples })
   justify-content: flex-end;
 }
 
-.chart-controls__action {
-  --md-filled-button-container-shape: 999px;
-}
-
 .chart-controls__toggles {
   display: flex;
   gap: var(--spacing-lg, 24px);
   align-items: center;
   flex-wrap: wrap;
-}
-
-.chart-controls__export {
-  --md-icon-button-icon-size: 22px;
 }
 
 .chart-toggle {

@@ -8,9 +8,7 @@
  * @vue-event {boolean} update:show - Emitted to update the visibility of the modal. The payload is a boolean.
  */
 import { useTheme } from '../composables/useTheme.js'
-import '@material/web/switch/switch.js'
-import '@material/web/button/text-button.js'
-import '@material/web/iconbutton/icon-button.js'
+import { UiDialog, UiSwitch, UiButton } from './ui'
 
 defineProps({
   show: Boolean
@@ -28,120 +26,76 @@ const colorOptions = [
   { value: 'red', label: 'Red', color: '#B3261E' }
 ]
 
-/**
- * @function closeModal
- * @description Emette un evento per chiudere la modale.
- */
 const closeModal = () => {
   emit('update:show', false)
 }
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay" @click.self="closeModal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Preferences</h2>
-        <md-icon-button @click="closeModal" title="Close">
-          <span class="material-symbols-outlined">close</span>
-        </md-icon-button>
-      </div>
-      <div class="modal-body">
-        <div class="preference-item">
-          <label for="theme-select">Theme</label>
-          <div class="theme-switcher">
-            <span>Light</span>
-            <md-switch
-              :selected="theme === 'dark'"
-              @change="toggleTheme"
-            ></md-switch>
-            <span>Dark</span>
-          </div>
+  <UiDialog
+    :open="show"
+    title="Preferences"
+    description="Customize appearance and accent palette."
+    @update:open="(val) => emit('update:show', val)"
+  >
+    <div class="space-y-5">
+      <!-- Appearance Mode -->
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <label for="theme-switch" class="text-sm font-medium text-surface-foreground">Appearance</label>
+          <p class="text-xs text-muted">Switch between light and dark surfaces.</p>
         </div>
-        <div class="divider"></div>
-        <div class="preference-item column">
-          <label>Color Theme</label>
-          <div class="color-selector">
-            <label v-for="option in colorOptions" :key="option.value" class="color-option">
-              <input
-                type="radio"
-                name="color-theme"
-                :value="option.value"
-                :checked="colorTheme === option.value"
-                @change="setColorTheme(option.value)"
-              />
-              <span class="color-swatch" :style="{ backgroundColor: option.color }"></span>
-              <span class="color-label">{{ option.label }}</span>
-            </label>
-          </div>
+        <div class="flex items-center gap-2.5 text-xs font-medium">
+          <span :class="theme === 'light' ? 'text-surface-foreground' : 'text-muted'">Light</span>
+          <UiSwitch
+            id="theme-switch"
+            :model-value="theme === 'dark'"
+            @update:model-value="toggleTheme"
+          />
+          <span :class="theme === 'dark' ? 'text-surface-foreground' : 'text-muted'">Dark</span>
         </div>
       </div>
-      <div class="modal-footer">
-        <md-text-button @click="closeModal">Close</md-text-button>
+
+      <div class="h-px bg-border" />
+
+      <!-- Accent Color Theme -->
+      <div class="space-y-3">
+        <div>
+          <span class="text-sm font-medium text-surface-foreground">Color Theme</span>
+          <p class="text-xs text-muted">Choose the primary accent color across the workspace.</p>
+        </div>
+        <div class="grid grid-cols-5 gap-2">
+          <label
+            v-for="option in colorOptions"
+            :key="option.value"
+            class="flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border px-2 py-2.5 transition-all"
+            :class="
+              colorTheme === option.value
+                ? 'border-primary bg-primary-soft/40 text-surface-foreground shadow-ds-sm'
+                : 'border-border bg-surface-low/50 text-muted hover:bg-surface-high hover:text-surface-foreground'
+            "
+          >
+            <input
+              type="radio"
+              name="color-theme"
+              class="sr-only"
+              :value="option.value"
+              :checked="colorTheme === option.value"
+              @change="setColorTheme(option.value)"
+            />
+            <span
+              class="h-6 w-6 rounded-full border border-black/15 shadow-inner transition-transform"
+              :class="colorTheme === option.value ? 'scale-110 ring-2 ring-primary ring-offset-2 ring-offset-surface' : ''"
+              :style="{ backgroundColor: option.color }"
+            />
+            <span class="text-[11px] font-medium">{{ option.label }}</span>
+          </label>
+        </div>
       </div>
     </div>
-  </div>
+
+    <template #footer>
+      <UiButton variant="ghost" size="sm" @click="closeModal">Close</UiButton>
+    </template>
+  </UiDialog>
 </template>
-
-<style scoped>
-@import '../assets/styles/modal.css';
-
-.preference-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--spacing-md) 0;
-}
-.preference-item.column {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--spacing-md);
-}
-.theme-switcher {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.divider {
-  height: 1px;
-  background-color: var(--md-sys-color-outline-variant);
-  margin: var(--spacing-xs) 0;
-}
-
-.color-selector {
-  display: flex;
-  gap: var(--spacing-md);
-}
-
-.color-option {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  cursor: pointer;
-}
-
-.color-option input[type="radio"] {
-  display: none; /* Hide the default radio button */
-}
-
-.color-swatch {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid var(--md-sys-color-outline);
-  display: inline-block;
-  transition: transform 0.2s ease;
-}
-
-.color-option input[type="radio"]:checked + .color-swatch {
-  border-color: var(--md-sys-color-primary);
-  transform: scale(1.2);
-  box-shadow: 0 0 0 2px var(--md-sys-color-surface-container-high), 0 0 0 4px var(--md-sys-color-primary);
-}
-
-.color-label {
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface);
-}
-</style>

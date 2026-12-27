@@ -1,15 +1,29 @@
 import { mount } from '@vue/test-utils'
-import { describe, it, expect, vi, beforeAll } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import HostSettingsModal from '../components/HostSettingsModal.vue'
 
-beforeAll(() => {
-  // Mock attachInternals per jsdom
-  if (!Element.prototype.attachInternals) {
-    Element.prototype.attachInternals = vi.fn(() => ({
-      setFormValue: vi.fn(),
-    }));
-  }
-})
+const UiDialogStub = {
+  props: ['open', 'title'],
+  emits: ['update:open'],
+  template: `
+    <div v-if="open" class="modal-overlay">
+      <h2>{{ title }}</h2>
+      <button type="button" class="dialog-close-btn" @click="$emit('update:open', false)">Close</button>
+      <slot />
+      <slot name="footer" />
+    </div>
+  `,
+}
+
+const UiSelectStub = {
+  props: ['modelValue', 'options', 'label'],
+  emits: ['update:modelValue', 'change'],
+  template: `
+    <select :value="modelValue" @change="$emit('update:modelValue', $event.target.value); $emit('change', $event.target.value)">
+      <option v-for="opt in options" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+    </select>
+  `,
+}
 
 describe('HostSettingsModal', () => {
   const snmpVersions = [
@@ -19,12 +33,11 @@ describe('HostSettingsModal', () => {
   ]
 
   const global = {
-    config: {
-      compilerOptions: {
-        isCustomElement: (tag) => tag.startsWith('md-'),
-      },
+    stubs: {
+      UiDialog: UiDialogStub,
+      UiSelect: UiSelectStub,
     },
-  };
+  }
 
   it('renders correctly when shown', () => {
     const wrapper = mount(HostSettingsModal, {
@@ -52,7 +65,7 @@ describe('HostSettingsModal', () => {
       props: { show: true, host: {}, snmpVersions },
       global,
     })
-    await wrapper.find('md-icon-button').trigger('click')
+    await wrapper.find('.dialog-close-btn').trigger('click')
     expect(wrapper.emitted('update:show')[0]).toEqual([false])
   })
 
@@ -66,9 +79,8 @@ describe('HostSettingsModal', () => {
       global,
     })
 
-    const portInput = wrapper.findAll('md-outlined-text-field')[0]
-    portInput.element.value = 162
-    await portInput.trigger('input')
+    const portInput = wrapper.find('[data-testid="host-port-input"]')
+    await portInput.setValue('162')
     expect(wrapper.emitted('update:host')[0][0]).toEqual({ port: 162, version: 'v2c', community: 'public' })
   })
 
@@ -81,7 +93,9 @@ describe('HostSettingsModal', () => {
       },
       global,
     })
-    expect(wrapper.findAll('md-outlined-text-field').length).toBe(3)
+    expect(wrapper.find('[data-testid="host-community-input"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="host-write-community-input"]').exists()).toBe(true)
+    expect(wrapper.find('.v3-controls').exists()).toBe(false)
   })
 
   it('hides community string and shows v3 fields for v3', async () => {
@@ -94,12 +108,12 @@ describe('HostSettingsModal', () => {
       global,
     })
 
-    expect(wrapper.findAll('md-outlined-text-field').length).toBe(3)
+    expect(wrapper.find('[data-testid="host-community-input"]').exists()).toBe(true)
     expect(wrapper.find('.v3-controls').exists()).toBe(false)
 
     await wrapper.setProps({ host: { version: 'v3' } })
 
-    expect(wrapper.findAll('md-outlined-text-field').length).toBe(5)
+    expect(wrapper.find('[data-testid="host-community-input"]').exists()).toBe(false)
     expect(wrapper.find('.v3-controls').exists()).toBe(true)
   })
 })

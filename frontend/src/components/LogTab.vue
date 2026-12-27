@@ -7,9 +7,7 @@
  * @vue-prop {Object} tabInfo - Information about the current tab.
  */
 import { ref, computed, watch } from 'vue'
-import '@material/web/chips/filter-chip.js'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/textfield/outlined-text-field.js'
+import { UiButton, UiInput } from './ui'
 import { SaveCSVFile } from '../../wailsjs/go/app/App'
 import { useErrorHandler } from '../composables/useErrorHandler'
 
@@ -225,46 +223,60 @@ const exportLog = async () => {
     <!-- Toolbar -->
     <div class="log-toolbar">
       <div class="filter-chips">
-        <md-filter-chip
-          :label="`All (${statusCount.all})`"
-          :selected="filterStatus === 'all'"
+        <button
+          type="button"
+          class="inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer"
+          :class="filterStatus === 'all' ? 'border-primary/40 bg-primary-soft text-primary-soft-foreground' : 'border-border bg-surface text-muted hover:bg-surface-high hover:text-surface-foreground'"
           @click="filterStatus = 'all'"
-        ></md-filter-chip>
-        <md-filter-chip
+        >
+          All ({{ statusCount.all }})
+        </button>
+        <button
           v-if="statusCount.success"
-          :label="`Success (${statusCount.success})`"
-          :selected="filterStatus === 'success'"
+          type="button"
+          class="inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer"
+          :class="filterStatus === 'success' ? 'border-success/40 bg-success-soft text-success' : 'border-border bg-surface text-muted hover:bg-surface-high hover:text-surface-foreground'"
           @click="filterStatus = 'success'"
-        ></md-filter-chip>
-        <md-filter-chip
+        >
+          Success ({{ statusCount.success }})
+        </button>
+        <button
           v-if="statusCount.error"
-          :label="`Error (${statusCount.error})`"
-          :selected="filterStatus === 'error'"
+          type="button"
+          class="inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer"
+          :class="filterStatus === 'error' ? 'border-danger/40 bg-danger-soft text-danger-soft-foreground' : 'border-border bg-surface text-muted hover:bg-surface-high hover:text-surface-foreground'"
           @click="filterStatus = 'error'"
-        ></md-filter-chip>
-        <md-filter-chip
+        >
+          Error ({{ statusCount.error }})
+        </button>
+        <button
           v-if="statusCount.pending"
-          :label="`Pending (${statusCount.pending})`"
-          :selected="filterStatus === 'pending'"
+          type="button"
+          class="inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium transition-colors cursor-pointer"
+          :class="filterStatus === 'pending' ? 'border-warning/40 bg-warning-soft text-warning' : 'border-border bg-surface text-muted hover:bg-surface-high hover:text-surface-foreground'"
           @click="filterStatus = 'pending'"
-        ></md-filter-chip>
+        >
+          Pending ({{ statusCount.pending }})
+        </button>
       </div>
 
       <div class="toolbar-actions">
-        <md-outlined-text-field
-          label="Search"
+        <UiInput
           v-model="searchQuery"
           type="search"
+          placeholder="Search log..."
           class="search-input"
         >
-          <span slot="leading-icon" class="material-symbols-outlined">search</span>
-        </md-outlined-text-field>
-        <md-icon-button @click="exportLog" title="Export to CSV">
-          <span class="material-symbols-outlined">download</span>
-        </md-icon-button>
-        <md-icon-button @click="clearLog" title="Clear log">
-          <span class="material-symbols-outlined">delete</span>
-        </md-icon-button>
+          <template #leading>
+            <UiIcon name="search" class="text-[17px]" />
+          </template>
+        </UiInput>
+        <UiButton variant="ghost" size="icon-sm" @click="exportLog" title="Export to CSV" aria-label="Export to CSV">
+          <UiIcon name="download" class="text-[18px]" />
+        </UiButton>
+        <UiButton variant="danger-ghost" size="icon-sm" @click="clearLog" title="Clear log" aria-label="Clear log">
+          <UiIcon name="delete" class="text-[18px]" />
+        </UiButton>
       </div>
     </div>
 
@@ -298,9 +310,7 @@ const exportLog = async () => {
                 class="status-badge"
                 :style="{ backgroundColor: getStatusColor(entry.status) }"
               >
-                <span class="material-symbols-outlined">
-                  {{ getStatusIcon(entry.status) }}
-                </span>
+                <UiIcon :name="getStatusIcon(entry.status)" :size="18" />
               </span>
             </td>
             <td class="operation-cell">
@@ -323,7 +333,7 @@ const exportLog = async () => {
       </table>
 
       <div v-else class="empty-state">
-        <span class="material-symbols-outlined empty-icon">inbox</span>
+        <UiIcon name="inbox" class="empty-icon" />
         <p class="empty-text">No log entries</p>
         <p class="empty-subtext">Execute SNMP operations to see logs here</p>
       </div>

@@ -17,13 +17,6 @@ vi.mock('../composables/useTheme.js', () => ({
   })
 }))
 
-vi.mock('@iconify/vue', () => ({
-  Icon: {
-    name: 'IconStub',
-    template: '<span class="icon-stub"></span>'
-  }
-}))
-
 describe('Toolbar', () => {
   beforeEach(() => {
     theme.value = 'dark'
@@ -50,13 +43,12 @@ describe('Toolbar', () => {
       props: { tabAttiva: 'browser' }
     })
 
-    const tonalButtons = wrapper.findAll('md-filled-tonal-button')
-    expect(tonalButtons.length).toBeGreaterThan(0)
-    expect(tonalButtons[0].text()).toContain('Browser MIB')
+    const browserBtn = wrapper.find('[data-testid="nav-browser"]')
+    expect(browserBtn.text()).toContain('Browser MIB')
+    expect(browserBtn.classes()).toContain('bg-primary-soft')
 
-    const textButtons = wrapper.findAll('md-text-button')
-    expect(textButtons[0].text()).toContain('Query SNMP')
-    expect(textButtons[1].text()).toContain('Log')
+    expect(wrapper.find('[data-testid="nav-query"]').classes()).toContain('bg-transparent')
+    expect(wrapper.find('[data-testid="nav-log"]').classes()).toContain('bg-transparent')
     wrapper.unmount()
   })
 
@@ -65,11 +57,7 @@ describe('Toolbar', () => {
       props: { tabAttiva: 'browser' }
     })
 
-    const textButtons = wrapper.findAll('md-text-button')
-    const queryButton = textButtons.find(btn => btn.text().includes('Query SNMP'))
-    expect(queryButton).toBeTruthy()
-    await queryButton.trigger('click')
-
+    await wrapper.find('[data-testid="nav-query"]').trigger('click')
     expect(wrapper.emitted()['cambia-tab'][0]).toEqual(['query'])
     wrapper.unmount()
   })
@@ -79,10 +67,7 @@ describe('Toolbar', () => {
       props: { tabAttiva: 'browser' }
     })
 
-    const textButtons = wrapper.findAll('md-text-button')
-    const themeButton = textButtons.find(btn => btn.text().includes('Dark') || btn.text().includes('Light'))
-    expect(themeButton).toBeTruthy()
-
+    const themeButton = wrapper.find('[data-testid="theme-toggle"]')
     expect(themeButton.text()).toContain('Dark')
 
     await themeButton.trigger('click')

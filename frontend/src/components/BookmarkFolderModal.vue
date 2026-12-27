@@ -1,9 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/button/filled-button.js'
-import '@material/web/button/outlined-button.js'
-import '@material/web/textfield/outlined-text-field.js'
+import { UiDialog, UiInput, UiButton } from './ui'
 
 const props = defineProps({
   show: { type: Boolean, default: false },
@@ -44,38 +41,25 @@ const confirm = () => {
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay" @click.self="closeModal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>{{ title }}</h2>
-        <md-icon-button @click="closeModal" title="Close">
-          <span class="material-symbols-outlined">close</span>
-        </md-icon-button>
-      </div>
-      <div class="modal-body">
-        <md-outlined-text-field
-          label="Folder name"
-          v-model="name"
-          :error="Boolean(errorMessage)"
-          :error-text="errorMessage"
-          @keyup.enter="confirm"
-          autofocus
-        ></md-outlined-text-field>
-      </div>
-      <div class="modal-footer">
-        <md-outlined-button @click="closeModal">Cancel</md-outlined-button>
-        <md-filled-button @click="confirm">{{ confirmLabel }}</md-filled-button>
-      </div>
+  <UiDialog
+    :open="show"
+    :title="title"
+    @update:open="(val) => emit('update:show', val)"
+  >
+    <div class="space-y-1.5">
+      <UiInput
+        v-model="name"
+        label="Folder name"
+        placeholder="e.g. Core Routers"
+        autofocus
+        @keydown.enter="confirm"
+      />
+      <p v-if="errorMessage" class="text-xs font-medium text-danger">{{ errorMessage }}</p>
     </div>
-  </div>
+
+    <template #footer>
+      <UiButton variant="ghost" size="sm" @click="closeModal">Cancel</UiButton>
+      <UiButton variant="primary" size="sm" @click="confirm">{{ confirmLabel }}</UiButton>
+    </template>
+  </UiDialog>
 </template>
-
-<style scoped>
-@import '../assets/styles/modal.css';
-
-.modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-}
-</style>

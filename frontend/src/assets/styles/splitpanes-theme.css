@@ -16,49 +16,42 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  transition: width 0.2s ease-out, height 0.2s ease-out;
+  transition: width 0.2s var(--ease-out-expo), height 0.2s var(--ease-out-expo);
   background-color: var(--md-sys-color-surface-container);
 }
 
-.splitpanes--vertical > .splitpanes__pane {
-  transition: width 0.2s ease-out;
-}
-
-.splitpanes--horizontal > .splitpanes__pane {
-  transition: height 0.2s ease-out;
-}
-
 .splitpanes__splitter {
-  background-color: transparent;
+  background-color: var(--md-sys-color-outline-variant);
   position: relative;
   flex-shrink: 0;
-  transition: background-color 0.2s ease;
-}
-
-.splitpanes__splitter:hover {
-  background-color: color-mix(in srgb, var(--md-sys-color-primary) 20%, transparent);
+  transition: background-color 150ms ease;
 }
 
 .splitpanes--vertical > .splitpanes__splitter {
-  width: 7px;
+  width: 1px;
   cursor: col-resize;
 }
 
+.splitpanes--vertical > .splitpanes__splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+  z-index: 5;
+}
+
 .splitpanes--horizontal > .splitpanes__splitter {
-  height: 7px;
+  height: 1px;
   cursor: row-resize;
 }
 
-.splitpanes__splitter::before {
+.splitpanes--horizontal > .splitpanes__splitter::after {
   content: '';
   position: absolute;
-  background-color: var(--md-sys-color-outline-variant);
+  inset: -3px 0;
+  z-index: 5;
 }
 
-.splitpanes--vertical > .splitpanes__splitter::before {
-  left: 3px; top: 0; bottom: 0; width: 1px;
-}
-
-.splitpanes--horizontal > .splitpanes__splitter::before {
-  top: 3px; left: 0; right: 0; height: 1px;
+.splitpanes__splitter:hover,
+.splitpanes__splitter:active {
+  background-color: var(--md-sys-color-primary);
 }

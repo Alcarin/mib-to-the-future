@@ -9,9 +9,7 @@
  * @vue-event {object} data-updated - Fired when table data has been successfully fetched. Payload contains { columns, rows }.
  */
 import { ref, computed, onMounted, watch } from 'vue'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/button/filled-button.js'
-import '@material/web/textfield/outlined-text-field.js'
+import { UiButton, UiInput } from './ui'
 import { FetchTableData, SaveCSVFile } from '../../wailsjs/go/app/App'
 import { useErrorHandler } from '../composables/useErrorHandler'
 
@@ -408,24 +406,29 @@ onMounted(() => {
         </span>
       </div>
       <div class="toolbar-actions">
-        <md-outlined-text-field
-          label="Search"
+        <UiInput
           v-model="searchQuery"
           type="search"
+          placeholder="Search table..."
           class="search-input"
         >
-          <span slot="leading-icon" class="material-symbols-outlined">search</span>
-        </md-outlined-text-field>
-        <md-icon-button @click="refreshTable" title="Refresh table">
-          <span class="material-symbols-outlined">refresh</span>
-        </md-icon-button>
-        <md-icon-button
+          <template #leading>
+            <UiIcon name="search" class="text-[17px]" />
+          </template>
+        </UiInput>
+        <UiButton variant="ghost" size="icon-sm" @click="refreshTable" title="Refresh table" aria-label="Refresh table">
+          <UiIcon name="refresh" class="text-[18px]" />
+        </UiButton>
+        <UiButton
+          variant="ghost"
+          size="icon-sm"
           @click="exportTable"
           :disabled="!hasExportableData"
           title="Export to CSV"
+          aria-label="Export to CSV"
         >
-          <span class="material-symbols-outlined">download</span>
-        </md-icon-button>
+          <UiIcon name="download" class="text-[18px]" />
+        </UiButton>
       </div>
     </div>
 
@@ -439,9 +442,9 @@ onMounted(() => {
 
       <!-- Error State -->
       <div v-else-if="lastError && lastError.message" class="error-state">
-        <span class="material-symbols-outlined error-icon">error</span>
+        <UiIcon name="error" class="error-icon" />
         <p class="error-text">{{ lastError.message }}</p>
-        <md-filled-button @click="refreshTable">Retry</md-filled-button>
+        <UiButton variant="primary" size="sm" @click="refreshTable">Retry</UiButton>
       </div>
 
       <!-- Data Table -->
@@ -456,9 +459,7 @@ onMounted(() => {
             >
               <div class="header-content">
                 <span>{{ column.label }}</span>
-                <span v-if="sortColumn === column.key" class="material-symbols-outlined sort-icon">
-                  {{ sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
-                </span>
+                <UiIcon v-if="sortColumn === column.key" :name="sortDirection === 'asc' ? 'arrow_upward' : 'arrow_downward'" :size="15" class="sort-icon" />
               </div>
             </th>
           </tr>
@@ -474,7 +475,7 @@ onMounted(() => {
 
       <!-- Empty State -->
       <div v-else class="empty-state">
-        <span class="material-symbols-outlined empty-icon">table_chart</span>
+        <UiIcon name="table_chart" class="empty-icon" />
         <p class="empty-text">No data available</p>
         <p class="empty-subtext">Click the refresh button to load data</p>
       </div>

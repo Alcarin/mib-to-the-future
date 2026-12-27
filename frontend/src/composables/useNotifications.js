@@ -1,10 +1,12 @@
 // frontend/src/composables/useNotifications.js
 import { ref } from 'vue'
+import { toast } from 'vue-sonner'
 
 const notifications = ref([])
 
 /**
- * Un composable Vue per la gestione delle notifiche.
+ * Vue composable for managing notifications.
+ * Mirrors notifications to `vue-sonner` for stacked, dismissible, theme-aware toasts.
  *
  * @returns {{
  *   notifications: import('vue').Ref<Array<Object>>,
@@ -15,7 +17,19 @@ const notifications = ref([])
 export function useNotifications() {
   const addNotification = (notification) => {
     const id = Date.now()
-    notifications.value.push({ ...notification, id })
+    const entry = { ...notification, id }
+    notifications.value.push(entry)
+
+    const message = entry.message ?? ''
+    if (entry.type === 'success') {
+      toast.success(message, { id })
+    } else if (entry.type === 'error') {
+      toast.error(message, { id })
+    } else if (entry.type === 'warning') {
+      toast.warning(message, { id })
+    } else {
+      toast.info(message, { id })
+    }
   }
 
   const removeNotification = (id) => {
@@ -23,6 +37,7 @@ export function useNotifications() {
     if (index !== -1) {
       notifications.value.splice(index, 1)
     }
+    toast.dismiss(id)
   }
 
   return { notifications, addNotification, removeNotification }

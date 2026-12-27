@@ -15,7 +15,7 @@ import { Splitpanes, Pane } from 'splitpanes';
 import './assets/styles/splitpanes-theme.css';
 import { useTheme } from './composables/useTheme';
 import { useNotifications } from './composables/useNotifications';
-import ToastNotification from './components/ToastNotification.vue';
+import { Toaster } from 'vue-sonner';
 import GraphInstanceModal from './components/GraphInstanceModal.vue';
 import SetValueModal from './components/SetValueModal.vue';
 
@@ -30,8 +30,8 @@ const isResizing = ref(false);
 const mibTreeKey = ref(0);
 
 // Initialize composables
-useTheme();
-const { notifications, removeNotification } = useNotifications();
+const { theme } = useTheme();
+useNotifications();
 const { host, savedHosts, loadSavedHosts, handleDeleteHost } = useHostManager();
 const { selectedOid, selectedOperation, handleOidSelect, handleLogEntrySelect } = useOidSelection();
 const tabsManager = useTabsManager();
@@ -154,15 +154,8 @@ onMounted(async () => {
       @confirm="modalManager.handleSetModalConfirm"
     />
 
-    <!-- Notifications -->
-    <div class="notification-container">
-      <ToastNotification
-        v-for="notification in notifications"
-        :key="notification.id"
-        :notification="notification"
-        @close="removeNotification(notification.id)"
-      />
-    </div>
+    <!-- Notifications (vue-sonner) -->
+    <Toaster :theme="theme" rich-colors close-button position="bottom-right" />
   </div>
 </template>
 

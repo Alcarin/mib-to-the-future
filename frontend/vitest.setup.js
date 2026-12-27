@@ -1,9 +1,64 @@
 import { vi } from 'vitest';
+import { config } from '@vue/test-utils';
+import UiIcon from './src/components/ui/UiIcon.vue';
 
-// Mock for HTMLElement.attachInternals used by Material Web Components
-if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.attachInternals) {
+config.global.components = {
+  ...config.global.components,
+  UiIcon,
+};
+
+// In-memory localStorage fallback (Node 26 shadows jsdom's localStorage without --localstorage-file)
+const needsStoragePolyfill =
+  typeof globalThis.localStorage === 'undefined' ||
+  typeof globalThis.localStorage?.getItem !== 'function';
+
+if (needsStoragePolyfill) {
+  class MemoryStorage {
+    constructor() {
+      this._store = new Map();
+    }
+    getItem(key) {
+      return this._store.has(String(key)) ? this._store.get(String(key)) : null;
+    }
+    setItem(key, value) {
+      this._store.set(String(key), String(value));
+    }
+    removeItem(key) {
+      this._store.delete(String(key));
+    }
+    clear() {
+      this._store.clear();
+    }
+    key(index) {
+      return Array.from(this._store.keys())[index] ?? null;
+    }
+    get length() {
+      return this._store.size;
+    }
+  }
+  const storage = new MemoryStorage();
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: storage,
+    configurable: true,
+    writable: true,
+  });
+  if (typeof window !== 'undefined') {
+    Object.defineProperty(window, 'localStorage', {
+      value: storage,
+      configurable: true,
+      writable: true,
+    });
+  }
+}
+
+// Mock for HTMLElement.attachInternals used by Material Web Components (jsdom 25 lacks setFormValue)
+if (typeof HTMLElement !== 'undefined') {
   HTMLElement.prototype.attachInternals = vi.fn(() => ({
     setFormValue: vi.fn(),
+    setValidity: vi.fn(),
+    checkValidity: vi.fn(() => true),
+    reportValidity: vi.fn(() => true),
+    states: new Set(),
   }));
 }
 

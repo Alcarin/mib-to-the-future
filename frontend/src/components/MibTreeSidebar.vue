@@ -29,9 +29,7 @@ import {
   RenameBookmarkFolder
 } from '../../wailsjs/go/app/App'
 import { useErrorHandler } from '../composables/useErrorHandler'
-import '@material/web/textfield/outlined-text-field.js'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/button/filled-button.js'
+import { UiButton } from './ui'
 import DeLoreanHeader from './DeLoreanHeader.vue'
 import OidDetailsPanel from './OidDetailsPanel.vue'
 import ContextMenuOverlay from './ContextMenuOverlay.vue'
@@ -975,19 +973,21 @@ const selectedNodeDetails = computed(() => {
       class="tree-error-banner"
       data-test="mib-tree-error"
     >
-      <span class="material-symbols-outlined tree-error-banner__icon">error</span>
+      <UiIcon name="error" class="tree-error-banner__icon" />
       <div class="tree-error-banner__content">
         <p class="tree-error-banner__title">Impossibile caricare l'albero MIB</p>
         <p class="tree-error-banner__details">{{ loadError }}</p>
       </div>
-      <md-filled-button
+      <UiButton
         data-test="mib-tree-retry"
+        variant="primary"
+        size="sm"
         :disabled="loading"
         @click="loadMIBTree"
       >
-        <span slot="icon" class="material-symbols-outlined">refresh</span>
-        Riprova
-      </md-filled-button>
+        <UiIcon name="refresh" class="text-[16px]" />
+        <span>Riprova</span>
+      </UiButton>
     </div>
 
     <Splitpanes
@@ -1058,16 +1058,17 @@ const selectedNodeDetails = computed(() => {
       @drop.stop.prevent="handleDrop($event, node)"
       @dragend="handleDragEnd"
     >
-      <md-icon-button v-if="node.children && node.children.length > 0" @click.stop="toggleNode(node.oid)" class="expand-btn">
-        <span class="material-symbols-outlined expand-icon">
-          {{ expandedNodes.has(node.oid) ? 'expand_more' : 'chevron_right' }}
-        </span>
-      </md-icon-button>
+      <button
+        v-if="node.children && node.children.length > 0"
+        type="button"
+        class="expand-btn inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-high hover:text-surface-foreground cursor-pointer"
+        @click.stop="toggleNode(node.oid)"
+      >
+        <UiIcon :name="expandedNodes.has(node.oid) ? 'expand_more' : 'chevron_right'" :size="18" class="expand-icon" />
+      </button>
       <span v-else class="expand-spacer"></span>
 
-      <span class="material-symbols-outlined node-icon">
-        {{ getNodeIcon(node) }}
-      </span>
+      <UiIcon :name="getNodeIcon(node)" :size="18" class="node-icon" />
 
       <span class="node-name">{{ node.displayName || node.name }}</span>
     </div>
@@ -1207,10 +1208,6 @@ const selectedNodeDetails = computed(() => {
 .tree-node.selected {
   background-color: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
-}
-
-.expand-btn {
-  --md-icon-button-icon-size: 20px;
 }
 
 .expand-icon {

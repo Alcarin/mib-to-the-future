@@ -17,15 +17,14 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import HostSettingsModal from './HostSettingsModal.vue'
 import PreferencesModal from './PreferencesModal.vue'
-import '@material/web/button/outlined-button.js'
-import '@material/web/button/filled-button.js'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/textfield/outlined-text-field.js'
-import '@material/web/select/outlined-select.js'
-import '@material/web/select/select-option.js'
-import '@material/web/menu/menu.js'
-import '@material/web/menu/menu-item.js'
-import '@material/web/divider/divider.js'
+import {
+  UiButton,
+  UiInput,
+  UiSelect,
+  UiDropdownMenu,
+  UiDropdownMenuItem,
+  UiDropdownMenuSeparator,
+} from './ui'
 
 const props = defineProps({
   host: Object,
@@ -273,99 +272,125 @@ const snmpVersions = [
 </script>
 
 <template>
-  <header class="top-bar">
-    <div class="top-bar-section top-bar-controls">
-      <!-- MIB Management -->
-      <div class="control-group">
-        <div class="menu-container">
-          <md-icon-button id="file-menu-anchor" @click="() => ($refs.fileMenu.open = !$refs.fileMenu.open)" title="File Menu">
-            <span class="material-symbols-outlined">menu</span>
-          </md-icon-button>
-          <md-menu id="file-menu" anchor="file-menu-anchor" ref="fileMenu">
-            <md-menu-item @click="emit('load-mib')">
-              <div slot="headline">Load MIB</div>
-            </md-menu-item>
-            <md-divider></md-divider>
-            <md-menu-item @click="isPreferencesModalOpen = true">
-              <div slot="headline">Preferences</div>
-            </md-menu-item>
-          </md-menu>
+  <header class="relative z-20 flex flex-wrap items-center gap-3 border-b border-border bg-surface-container px-3 py-2.5 shadow-ds-sm">
+    <!-- App Menu -->
+    <UiDropdownMenu align="start">
+      <template #trigger>
+        <UiButton variant="ghost" size="icon" title="File Menu" aria-label="File Menu">
+          <UiIcon name="menu" class="text-[20px]" />
+        </UiButton>
+      </template>
+
+      <UiDropdownMenuItem @select="emit('load-mib')">
+        <UiIcon name="folder_open" class="text-[18px] text-muted" />
+        <span>Load MIB</span>
+      </UiDropdownMenuItem>
+      <UiDropdownMenuSeparator />
+      <UiDropdownMenuItem @select="isPreferencesModalOpen = true">
+        <UiIcon name="tune" class="text-[18px] text-muted" />
+        <span>Preferences</span>
+      </UiDropdownMenuItem>
+    </UiDropdownMenu>
+
+    <!-- Host Configuration -->
+    <div class="relative min-w-[230px] max-w-[300px] flex-[0.8_1_230px]">
+      <UiInput
+        data-testid="host-input"
+        label="Host"
+        :model-value="hostModel.address"
+        placeholder="192.168.1.1"
+        autocomplete="off"
+        @input="handleHostInput"
+        @focus="handleHostFocus"
+        @blur="handleHostBlur"
+        @keydown="handleHostKeydown"
+      >
+        <template #leading>
+          <UiIcon name="dns" class="text-[17px]" />
+        </template>
+        <template #trailing>
+          <UiButton
+            variant="ghost"
+            size="icon-sm"
+            data-testid="host-settings-btn"
+            title="Host Settings"
+            aria-label="Host Settings"
+            @click="isSettingsModalOpen = true"
+          >
+            <UiIcon name="settings" class="text-[17px]" />
+          </UiButton>
+        </template>
+      </UiInput>
+
+      <div
+        v-if="shouldShowHostSuggestions"
+        class="ui-popover-enter absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-60 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-surface p-1 shadow-ds-lg"
+        role="listbox"
+      >
+        <div
+          v-for="(suggestion, index) in filteredHostSuggestions"
+          :key="suggestion.address"
+          class="flex min-w-0 items-center gap-1 rounded-lg px-1 py-0.5 transition-colors"
+          :class="index === highlightedSuggestionIndex ? 'bg-surface-high' : 'hover:bg-surface-high'"
+          role="option"
+          :aria-selected="index === highlightedSuggestionIndex"
+          @mouseenter="() => { highlightedSuggestionIndex = index; cancelHideSuggestions() }"
+        >
+          <button
+            type="button"
+            class="host-suggestion__select flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-md px-2.5 py-1.5 text-left cursor-pointer focus:outline-none"
+            @mousedown.prevent="selectHostSuggestion(suggestion)"
+            @focus="highlightedSuggestionIndex = index"
+          >
+            <span class="max-w-full truncate text-sm font-semibold text-surface-foreground">{{ suggestion.address }}</span>
+            <span class="max-w-full truncate font-mono text-[11px] text-muted">{{ formatHostSuggestionMeta(suggestion) }}</span>
+          </button>
+          <UiButton
+            variant="danger-ghost"
+            size="icon-sm"
+            class="host-suggestion__delete shrink-0"
+            title="Remove host"
+            aria-label="Remove host"
+            @click.stop="emit('delete-host', suggestion.address)"
+          >
+            <UiIcon name="delete" class="text-[16px]" />
+          </UiButton>
         </div>
       </div>
+    </div>
 
-      <!-- Host Configuration -->
-      <div class="control-group host-control">
-        <div class="host-input-wrapper">
-          <md-outlined-text-field
-            label="Host"
-            :value="hostModel.address"
-            autocomplete="off"
-            @input="handleHostInput"
-            @focusin="handleHostFocus"
-            @focusout="handleHostBlur"
-            @keydown="handleHostKeydown"
-          >
-            <md-icon-button slot="trailing-icon" @click="isSettingsModalOpen = true" title="Host Settings">
-              <span class="material-symbols-outlined">settings</span>
-            </md-icon-button>
-          </md-outlined-text-field>
-
-          <div
-            v-if="shouldShowHostSuggestions"
-            class="host-suggestions"
-            role="listbox"
-          >
-            <div
-              v-for="(suggestion, index) in filteredHostSuggestions"
-              :key="suggestion.address"
-              class="host-suggestion"
-              :class="{ 'is-active': index === highlightedSuggestionIndex }"
-              role="option"
-              :aria-selected="index === highlightedSuggestionIndex"
-              @mouseenter="() => { highlightedSuggestionIndex = index; cancelHideSuggestions() }"
-            >
-              <button
-                type="button"
-                class="host-suggestion__select"
-                @mousedown.prevent="selectHostSuggestion(suggestion)"
-                @focus="highlightedSuggestionIndex = index"
-              >
-                <span class="host-suggestion__address">{{ suggestion.address }}</span>
-                <span class="host-suggestion__meta">{{ formatHostSuggestionMeta(suggestion) }}</span>
-              </button>
-              <md-icon-button
-                class="host-suggestion__delete"
-                title="Remove host"
-                @click.stop="emit('delete-host', suggestion.address)"
-              >
-                <span class="material-symbols-outlined">delete</span>
-              </md-icon-button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- OID and Operation -->
-      <div class="control-group flex-grow">
-        <md-outlined-text-field
-          class="flex-grow"
+    <!-- OID, Operation & Execute -->
+    <div class="flex min-w-[360px] flex-1 items-center gap-2.5">
+      <div class="flex-1 min-w-0">
+        <UiInput
+          data-testid="oid-input"
           label="OID"
-          :value="oidModel"
-          @input="(e) => (oidModel = e.target.value)"
+          mono
+          :model-value="oidModel"
           placeholder="1.3.6.1.2.1.1.1.0"
-        ></md-outlined-text-field>
-
-        <md-outlined-select label="Operation" :value="operationModel" @change="(e) => (operationModel = e.target.value)">
-            <md-select-option v-for="op in operations" :key="op.value" :value="op.value">
-              {{ op.label }}
-            </md-select-option>
-        </md-outlined-select>
-
-        <md-filled-button class="execute-btn" @click="emit('execute')">
-          <span slot="icon" class="material-symbols-outlined">play_arrow</span>
-          Execute
-        </md-filled-button>
+          @update:model-value="(val) => (oidModel = val)"
+          @keydown.enter="emit('execute')"
+        />
       </div>
+
+      <UiSelect
+        data-testid="operation-select"
+        label="Operation"
+        v-model="operationModel"
+        :options="operations"
+        class="w-[140px]"
+      />
+
+      <UiButton
+        data-testid="execute-btn"
+        variant="primary"
+        size="md"
+        class="shrink-0 px-4"
+        @click="emit('execute')"
+      >
+        <UiIcon name="play_arrow" class="text-[18px]" />
+        <span>Execute</span>
+      </UiButton>
     </div>
   </header>
 
@@ -378,146 +403,3 @@ const snmpVersions = [
 
   <PreferencesModal v-model:show="isPreferencesModalOpen" />
 </template>
-
-<style scoped>
-.top-bar {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--spacing-md);
-  padding: var(--spacing-sm) var(--spacing-md);
-  background-color: var(--md-sys-color-surface-container);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  flex-wrap: wrap;
-  z-index: 10;
-}
-
-.top-bar-section {
-  display: flex;
-  align-items: center;
-}
-
-.top-bar-controls {
-  width: 100%;
-  gap: var(--spacing-md);
-}
-
-.control-group {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-}
-
-.host-control {
-  position: relative;
-}
-
-.host-input-wrapper {
-  position: relative;
-  min-width: 220px;
-}
-
-.host-suggestions {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  background-color: var(--md-sys-color-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-  padding: 4px 0;
-  max-height: 240px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  z-index: 40;
-}
-
-.host-suggestion {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 4px;
-  border-radius: 10px;
-  min-width: 0;
-}
-
-.host-suggestion__select {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 12px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  border-radius: 8px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.host-suggestion__select:focus {
-  outline: none;
-}
-
-.host-suggestion:hover .host-suggestion__select,
-.host-suggestion.is-active .host-suggestion__select {
-  background-color: var(--md-sys-color-surface-container-highest);
-}
-
-.host-suggestion__delete {
-  --md-icon-button-state-layer-size: 34px;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.host-suggestion__delete:hover {
-  color: var(--md-sys-color-error);
-}
-
-.host-suggestion__address {
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
-.host-suggestion__meta {
-  font-size: 0.85rem;
-  color: var(--md-sys-color-on-surface-variant);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
-.control-group.flex-grow {
-  flex: 1;
-  min-width: 400px;
-}
-
-.flex-grow {
-  flex: 1;
-}
-
-md-outlined-text-field,
-md-outlined-select {
-  min-width: 150px;
-}
-
-.execute-btn {
-  padding-inline: 14px;
-}
-
-.menu-container {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 56px; /* Align with text fields */
-}
-</style>

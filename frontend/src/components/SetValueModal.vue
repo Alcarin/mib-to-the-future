@@ -14,14 +14,8 @@
  * @vue-event {object} confirm - Emitted with the payload to send to SNMP SET (valueType, value, displayValue, encoding?).
  */
 import { computed, ref, watch } from 'vue'
-import '@material/web/button/filled-button.js'
-import '@material/web/button/text-button.js'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/textfield/outlined-text-field.js'
-import '@material/web/select/outlined-select.js'
-import '@material/web/select/select-option.js'
-import '@material/web/progress/circular-progress.js'
-import '@material/web/checkbox/checkbox.js'
+import { UiDialog, UiInput, UiSelect, UiButton } from './ui'
+import { ipv4Schema, oidSchema, validateWithSchema } from '../utils/validation'
 
 const props = defineProps({
   show: {
@@ -272,25 +266,11 @@ function validateFormValue(metadata, inputValue) {
   }
 
   if (metadata.inputKind === 'ip') {
-    if (trimmed === '') {
-      return { valid: false, message: 'IPv4 address is required.' }
-    }
-    const ipv4Pattern = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
-    if (!ipv4Pattern.test(trimmed)) {
-      return { valid: false, message: 'Provide a valid IPv4 address.' }
-    }
-    return { valid: true, message: '' }
+    return validateWithSchema(ipv4Schema, trimmed)
   }
 
   if (metadata.inputKind === 'oid') {
-    if (trimmed === '') {
-      return { valid: false, message: 'OID is required.' }
-    }
-    const oidPattern = /^(\d+)(\.\d+)*$/
-    if (!oidPattern.test(trimmed)) {
-      return { valid: false, message: 'Use dotted numeric notation (e.g., 1.3.6.1.2.1).' }
-    }
-    return { valid: true, message: '' }
+    return validateWithSchema(oidSchema, trimmed)
   }
 
   if (metadata.inputKind === 'text' && metadata.size) {
@@ -490,287 +470,130 @@ const submit = () => {
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay" @click.self="handleCancel">
-    <div class="modal-content" @keydown="handleKeyDown">
-      <div class="modal-header">
-        <h2>SNMP SET</h2>
-        <md-icon-button @click="handleCancel" title="Close dialog">
-          <span class="material-symbols-outlined">close</span>
-        </md-icon-button>
-      </div>
+  <UiDialog
+    :open="show"
+    title="SNMP SET"
+    class="max-w-xl"
+    @update:open="(val) => { if (!val) handleCancel() }"
+  >
+    <div class="space-y-4" @keydown="handleKeyDown">
+      <section class="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface-container p-3.5">
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Name</span>
+          <span class="break-words text-sm text-surface-foreground">{{ nodeName }}</span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">OID</span>
+          <code class="w-fit rounded bg-surface-highest px-1.5 py-0.5 font-mono text-xs text-surface-foreground">{{ nodeOid }}</code>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Type</span>
+          <span class="break-words text-sm text-surface-foreground">{{ nodeTypeLabel }}</span>
+        </div>
+        <div class="flex flex-col gap-0.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Syntax</span>
+          <span class="break-words text-sm text-surface-foreground">{{ nodeSyntax }}</span>
+        </div>
+      </section>
 
-      <div class="modal-body">
-        <section class="summary">
-          <div class="summary-item">
-            <span class="summary-label">Name</span>
-            <span class="summary-value">{{ nodeName }}</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">OID</span>
-            <code class="summary-code">{{ nodeOid }}</code>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">Type</span>
-            <span class="summary-value">{{ nodeTypeLabel }}</span>
-          </div>
-          <div class="summary-item">
-            <span class="summary-label">Syntax</span>
-            <span class="summary-value">{{ nodeSyntax }}</span>
-          </div>
-        </section>
+      <section class="space-y-1.5">
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-muted">Current value</span>
+        <div class="flex min-h-[38px] items-center gap-2 rounded-lg border border-border bg-surface-low px-3 py-1.5">
+          <UiIcon v-if="loading" name="progress_activity" :size="18" class="animate-spin text-primary" />
+          <span v-else-if="props.loadError" class="text-xs text-danger">{{ props.loadError }}</span>
+          <span v-else-if="currentDisplayValue" class="break-words font-mono text-sm text-surface-foreground">{{ currentDisplayValue }}</span>
+          <span v-else class="text-xs text-muted">No value available</span>
+        </div>
+      </section>
 
-        <section class="current-value">
-          <span class="summary-label">Current value</span>
-          <div class="current-value__content">
-            <md-circular-progress v-if="loading" indeterminate class="current-value__spinner"></md-circular-progress>
-            <span v-else-if="props.loadError" class="current-value__error">{{ props.loadError }}</span>
-            <span v-else-if="currentDisplayValue" class="current-value__value">{{ currentDisplayValue }}</span>
-            <span v-else class="current-value__placeholder">No value available</span>
-          </div>
-        </section>
+      <section class="space-y-2">
+        <template v-if="syntaxMetadata.inputKind === 'enum'">
+          <UiSelect
+            label="New value"
+            :model-value="String(formValue)"
+            :options="syntaxMetadata.enums.map(opt => ({ value: String(opt.value), label: `${opt.name} (${opt.value})` }))"
+            class="w-full"
+            @change="(val) => (formValue = val)"
+          />
+          <p v-if="dialogError" class="text-xs font-medium text-danger">{{ dialogError }}</p>
+        </template>
 
-        <section class="form-section">
-          <template v-if="syntaxMetadata.inputKind === 'enum'">
-            <md-outlined-select
-              label="New value"
-              :value="String(formValue)"
-              :error="Boolean(dialogError)"
-              :error-text="dialogError"
-              @change="formValue = $event.target.value"
+        <template v-else-if="syntaxMetadata.inputKind === 'number'">
+          <UiInput
+            label="New value"
+            type="number"
+            mono
+            :model-value="String(formValue)"
+            @input="formValue = $event.target.value"
+          />
+          <p v-if="dialogError" class="text-xs font-medium text-danger">{{ dialogError }}</p>
+          <p v-if="syntaxMetadata.ranges.length" class="text-xs text-muted">
+            Allowed range:
+            <span v-for="(range, idx) in syntaxMetadata.ranges" :key="idx">
+              {{ range.min }}..{{ range.max }}<span v-if="idx < syntaxMetadata.ranges.length - 1"> or </span>
+            </span>
+          </p>
+        </template>
+
+        <template v-else-if="syntaxMetadata.inputKind === 'ip'">
+          <UiInput
+            label="IPv4 address"
+            mono
+            placeholder="192.168.0.1"
+            :model-value="String(formValue)"
+            @input="formValue = $event.target.value"
+          />
+          <p v-if="dialogError" class="text-xs font-medium text-danger">{{ dialogError }}</p>
+        </template>
+
+        <template v-else-if="syntaxMetadata.inputKind === 'oid'">
+          <UiInput
+            label="Object Identifier"
+            mono
+            placeholder="1.3.6.1.2.1.1.5.0"
+            :model-value="String(formValue)"
+            @input="formValue = $event.target.value"
+          />
+          <p v-if="dialogError" class="text-xs font-medium text-danger">{{ dialogError }}</p>
+          <p class="text-xs text-muted">Use dotted numeric notation, e.g., <code class="font-mono">1.3.6.1.2.1.1.5.0</code>.</p>
+        </template>
+
+        <template v-else-if="syntaxMetadata.inputKind === 'bits'">
+          <div class="flex max-h-44 flex-col gap-1.5 overflow-y-auto rounded-lg border border-border bg-surface-low p-2">
+            <label
+              v-for="bit in syntaxMetadata.bits"
+              :key="bit.value"
+              class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1 hover:bg-surface-high"
             >
-              <md-select-option
-                v-for="option in syntaxMetadata.enums"
-                :key="option.value"
-                :value="String(option.value)"
-              >
-                {{ option.name }} ({{ option.value }})
-              </md-select-option>
-            </md-outlined-select>
-          </template>
+              <input
+                type="checkbox"
+                class="h-4 w-4 accent-primary"
+                :checked="bitSelection.has(bit.value)"
+                @change="toggleBit(bit.value)"
+              />
+              <span class="text-sm text-surface-foreground">{{ bit.name }} ({{ bit.value }})</span>
+            </label>
+          </div>
+          <p class="text-xs text-muted">Selected flags will be set to 1; others will be cleared.</p>
+        </template>
 
-          <template v-else-if="syntaxMetadata.inputKind === 'number'">
-            <md-outlined-text-field
-              label="New value"
-              type="number"
-              :value="String(formValue)"
-              :error="Boolean(dialogError)"
-              :error-text="dialogError"
-              @input="formValue = $event.target.value"
-            ></md-outlined-text-field>
-            <p v-if="syntaxMetadata.ranges.length" class="field-hint">
-              Allowed range:
-              <span v-for="(range, idx) in syntaxMetadata.ranges" :key="idx">
-                {{ range.min }}..{{ range.max }}<span v-if="idx < syntaxMetadata.ranges.length - 1"> or </span>
-              </span>
-            </p>
-          </template>
-
-          <template v-else-if="syntaxMetadata.inputKind === 'ip'">
-            <md-outlined-text-field
-              label="IPv4 address"
-              placeholder="192.168.0.1"
-              :value="String(formValue)"
-              :error="Boolean(dialogError)"
-              :error-text="dialogError"
-              @input="formValue = $event.target.value"
-            ></md-outlined-text-field>
-          </template>
-
-          <template v-else-if="syntaxMetadata.inputKind === 'oid'">
-            <md-outlined-text-field
-              label="Object Identifier"
-              placeholder="1.3.6.1.2.1.1.5.0"
-              :value="String(formValue)"
-              :error="Boolean(dialogError)"
-              :error-text="dialogError"
-              @input="formValue = $event.target.value"
-            ></md-outlined-text-field>
-            <p class="field-hint">Use dotted numeric notation, e.g., <code>1.3.6.1.2.1.1.5.0</code>.</p>
-          </template>
-
-          <template v-else-if="syntaxMetadata.inputKind === 'bits'">
-            <div class="bits-list">
-              <label
-                v-for="bit in syntaxMetadata.bits"
-                :key="bit.value"
-                class="bits-option"
-              >
-                <md-checkbox
-                  :checked="bitSelection.has(bit.value)"
-                  @change="toggleBit(bit.value)"
-                ></md-checkbox>
-                <span class="bits-option__label">
-                  {{ bit.name }} ({{ bit.value }})
-                </span>
-              </label>
-            </div>
-            <p class="field-hint">Selected flags will be set to 1; others will be cleared.</p>
-          </template>
-
-          <template v-else>
-            <md-outlined-text-field
-              label="New value"
-              :value="String(formValue)"
-              :error="Boolean(dialogError)"
-              :error-text="dialogError"
-              @input="formValue = $event.target.value"
-            ></md-outlined-text-field>
-            <p v-if="syntaxMetadata.size" class="field-hint">
-              Length between {{ syntaxMetadata.size.min }} and {{ syntaxMetadata.size.max }} characters.
-            </p>
-          </template>
-        </section>
-      </div>
-
-      <div class="modal-footer">
-        <md-text-button @click="handleCancel">Cancel</md-text-button>
-        <md-filled-button :disabled="!canSubmit" @click="submit">Apply</md-filled-button>
-      </div>
+        <template v-else>
+          <UiInput
+            label="New value"
+            :model-value="String(formValue)"
+            @input="formValue = $event.target.value"
+          />
+          <p v-if="dialogError" class="text-xs font-medium text-danger">{{ dialogError }}</p>
+          <p v-if="syntaxMetadata.size" class="text-xs text-muted">
+            Length between {{ syntaxMetadata.size.min }} and {{ syntaxMetadata.size.max }} characters.
+          </p>
+        </template>
+      </section>
     </div>
-  </div>
+
+    <template #footer>
+      <UiButton variant="ghost" size="sm" @click="handleCancel">Cancel</UiButton>
+      <UiButton variant="primary" size="sm" :disabled="!canSubmit" @click="submit">Apply</UiButton>
+    </template>
+  </UiDialog>
 </template>
-
-<style scoped>
-@import '../assets/styles/modal.css';
-
-.modal-content {
-  max-width: 580px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-lg);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-header h2 {
-  margin: 0;
-  font-size: var(--md-sys-typescale-title-large-size);
-}
-
-.modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-lg);
-}
-
-.summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--spacing-md);
-  background-color: var(--md-sys-color-surface-container-high);
-  padding: var(--spacing-md);
-  border-radius: 16px;
-}
-
-.summary-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.summary-label {
-  font-size: 12px;
-  text-transform: uppercase;
-  color: var(--md-sys-color-on-surface-variant);
-  letter-spacing: 0.08em;
-}
-
-.summary-value {
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface);
-  word-break: break-word;
-}
-
-.summary-code {
-  padding: 2px 8px;
-  border-radius: 8px;
-  background-color: var(--md-sys-color-surface-container-highest);
-  font-family: var(--font-family-mono, 'JetBrains Mono', monospace);
-  color: var(--md-sys-color-on-surface);
-}
-
-.current-value {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.current-value__content {
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  padding: 8px 12px;
-  border-radius: 12px;
-  background-color: var(--md-sys-color-surface-container);
-}
-
-.current-value__spinner {
-  --md-circular-progress-size: 28px;
-}
-
-.current-value__value {
-  font-family: var(--font-family-mono, 'JetBrains Mono', monospace);
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface);
-  word-break: break-word;
-}
-
-.current-value__placeholder {
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.current-value__error {
-  font-size: 14px;
-  color: var(--md-sys-color-error);
-}
-
-.form-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-
-.field-hint {
-  margin: 0;
-  font-size: 13px;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.form-section code {
-  font-family: var(--font-family-mono, 'JetBrains Mono', monospace);
-}
-
-.bits-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 180px;
-  overflow-y: auto;
-}
-
-.bits-option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 4px;
-  border-radius: 8px;
-  background-color: var(--md-sys-color-surface-container-low);
-}
-
-.bits-option__label {
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface);
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--spacing-sm);
-}
-</style>

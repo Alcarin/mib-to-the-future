@@ -172,7 +172,7 @@ describe('MibTreeSidebar (root)', () => {
 
     const icon = writableNode.find('.node-icon')
     expect(icon.exists()).toBe(true)
-    expect(icon.text().trim()).toBe('edit')
+    expect(icon.attributes('data-icon')).toBe('edit')
 
     await writableNode.trigger('contextmenu', { clientX: 120, clientY: 130 })
     await flushPromises()
@@ -568,12 +568,12 @@ describe('MibTreeSidebar (bookmarks)', () => {
     const bookmarkRootNode = wrapper.findAll('.tree-node').find(el => el.text().includes('Bookmarks'))
     expect(bookmarkRootNode).toBeTruthy()
     const rootIcon = bookmarkRootNode.find('.node-icon')
-    expect(rootIcon.text().trim()).toBe('folder_special')
+    expect(rootIcon.attributes('data-icon')).toBe('folder_special')
 
     const bookmarkNode = wrapper.findAll('.tree-node.node-bookmark').at(0)
     expect(bookmarkNode).toBeTruthy()
     const bookmarkIcon = bookmarkNode.find('.node-icon')
-    expect(bookmarkIcon.text().trim()).toBe('bookmark')
+    expect(bookmarkIcon.attributes('data-icon')).toBe('bookmark')
 
     wrapper.unmount()
   })

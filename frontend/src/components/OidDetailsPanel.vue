@@ -50,7 +50,7 @@ defineProps({
     </table>
   </div>
   <div v-else class="details-panel-placeholder">
-    <span class="material-symbols-outlined">touch_app</span>
+    <UiIcon name="touch_app" />
     <p>Select a node to see its details</p>
   </div>
 </template>

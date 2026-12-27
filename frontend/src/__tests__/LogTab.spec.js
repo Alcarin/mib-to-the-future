@@ -3,23 +3,12 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import LogTab from '../components/LogTab.vue'
 
-vi.mock('@material/web/chips/filter-chip.js', () => ({}))
-vi.mock('@material/web/iconbutton/icon-button.js', () => ({}))
-
 vi.mock('../../wailsjs/go/app/App', () => ({
   __esModule: true,
   SaveCSVFile: vi.fn()
 }))
 
 import { SaveCSVFile } from '../../wailsjs/go/app/App'
-
-const ensureCustomElement = (name) => {
-  if (typeof customElements !== 'undefined' && !customElements.get(name)) {
-    customElements.define(name, class extends HTMLElement {})
-  }
-}
-
-;['md-filter-chip', 'md-icon-button'].forEach(ensureCustomElement)
 
 beforeEach(() => {
   SaveCSVFile.mockReset()
@@ -83,8 +72,7 @@ describe('LogTab.vue', () => {
       },
     })
 
-    // Find and click the 'Success' filter button
-    const successButton = wrapper.findAll('md-filter-chip')[1]
+    const successButton = wrapper.findAll('.filter-chips button')[1]
     await successButton.trigger('click')
 
     const rows = wrapper.findAll('.log-row')
@@ -128,9 +116,9 @@ describe('LogTab.vue', () => {
     })
 
     const getChipLabel = (name) => {
-      const chips = wrapper.findAll('md-filter-chip')
-      const chip = chips.find((item) => item.attributes('label')?.startsWith(name))
-      return chip?.attributes('label')
+      const chips = wrapper.findAll('.filter-chips button')
+      const chip = chips.find((item) => item.text().trim().startsWith(name))
+      return chip?.text().trim()
     }
 
     await nextTick()

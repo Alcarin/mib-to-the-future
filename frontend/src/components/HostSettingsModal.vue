@@ -7,15 +7,11 @@
  * @vue-prop {Boolean} show - Controls the visibility of the modal.
  * @vue-prop {Array} snmpVersions - An array of available SNMP versions.
  *
- * @vue-event {Object} update:host - Emitted when the host configuration is updated. The payload is the updated host object.
- * @vue-event {boolean} update:show - Emitted to update the visibility of the modal. The payload is a boolean.
+ * @vue-event {Object} update:host - Emitted when the host configuration is updated.
+ * @vue-event {boolean} update:show - Emitted to update the visibility of the modal.
  */
 import { computed } from 'vue'
-import '@material/web/button/filled-button.js'
-import '@material/web/button/text-button.js'
-import '@material/web/iconbutton/icon-button.js'
-import '@material/web/textfield/outlined-text-field.js'
-import '@material/web/select/outlined-select.js'
+import { UiDialog, UiInput, UiSelect, UiButton } from './ui'
 
 const props = defineProps({
   host: Object,
@@ -53,187 +49,128 @@ const privProtocols = [
   { value: 'AES256C', label: 'AES-256-C' }
 ]
 
-/**
- * @function updateHostField
- * @description Emette un evento con la configurazione host aggiornata.
- * @param {string} field - Il campo della configurazione da aggiornare.
- * @param {unknown} value - Il nuovo valore per il campo.
- */
 function updateHostField(field, value) {
   emit('update:host', { ...(props.host ?? {}), [field]: value })
 }
 
-/**
- * @function closeModal
- * @description Emette un evento per chiudere la modale.
- */
 function closeModal() {
   emit('update:show', false)
 }
 </script>
 
 <template>
-  <div v-if="show" class="modal-overlay" @click.self="closeModal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>Host Settings</h2>
-        <md-icon-button @click="closeModal" title="Close">
-          <span class="material-symbols-outlined">close</span>
-        </md-icon-button>
-      </div>
-      <div class="modal-body">
-        <!-- SNMP Configuration -->
-        <div class="control-group">
-          <md-outlined-text-field
+  <UiDialog
+    :open="show"
+    title="Host Settings"
+    description="Configure SNMP port, protocol version, and credentials."
+    class="max-w-xl"
+    @update:open="(val) => emit('update:show', val)"
+  >
+    <div class="space-y-4">
+      <!-- Core SNMP Configuration -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-12">
+        <div class="sm:col-span-3">
+          <UiInput
+            data-testid="host-port-input"
             label="Port"
             type="number"
-            class="narrow"
-            :value="hostModel?.port ?? ''"
+            mono
+            :model-value="hostModel?.port ?? ''"
             @input="(e) => updateHostField('port', Number(e.target.value))"
-          ></md-outlined-text-field>
+          />
+        </div>
 
-          <md-outlined-select
+        <div class="sm:col-span-4">
+          <UiSelect
+            data-testid="host-version-select"
             label="Version"
-            :value="hostModel?.version ?? ''"
-            @change="(e) => updateHostField('version', e.target.value)"
-          >
-            <md-select-option v-for="ver in snmpVersions" :key="ver.value" :value="ver.value">
-              {{ ver.label }}
-            </md-select-option>
-          </md-outlined-select>
+            :model-value="hostModel?.version ?? ''"
+            :options="snmpVersions || []"
+            class="w-full"
+            @change="(val) => updateHostField('version', val)"
+          />
+        </div>
 
-          <template v-if="!isV3">
-            <md-outlined-text-field
+        <template v-if="!isV3">
+          <div class="sm:col-span-5">
+            <UiInput
+              data-testid="host-community-input"
               label="Community"
-              class="flex-grow"
-              :value="hostModel?.community ?? ''"
+              :model-value="hostModel?.community ?? ''"
               @input="(e) => updateHostField('community', e.target.value)"
-            ></md-outlined-text-field>
-
-            <md-outlined-text-field
+            />
+          </div>
+          <div class="sm:col-span-12">
+            <UiInput
+              data-testid="host-write-community-input"
               label="Write Community"
-              class="flex-grow"
-              :value="hostModel?.writeCommunity ?? ''"
+              :model-value="hostModel?.writeCommunity ?? ''"
               @input="(e) => updateHostField('writeCommunity', e.target.value)"
-            ></md-outlined-text-field>
-          </template>
-        </div>
-
-        <!-- SNMPv3 Configuration -->
-        <div v-if="isV3" class="v3-controls">
-          <div class="control-group">
-            <md-outlined-select
-              label="Security Level"
-              class="flex-grow"
-              :value="hostModel?.securityLevel ?? ''"
-              @change="(e) => updateHostField('securityLevel', e.target.value)"
-            >
-              <md-select-option v-for="level in securityLevels" :key="level.value" :value="level.value">
-                {{ level.label }}
-              </md-select-option>
-            </md-outlined-select>
-
-            <md-outlined-text-field
-              label="Security Username"
-              class="flex-grow"
-              :value="hostModel?.securityUsername ?? ''"
-              @input="(e) => updateHostField('securityUsername', e.target.value)"
-            ></md-outlined-text-field>
+            />
           </div>
-
-          <div class="control-group">
-            <md-outlined-select
-              label="Auth Protocol"
-              class="flex-grow"
-              :value="hostModel?.authProtocol ?? ''"
-              @change="(e) => updateHostField('authProtocol', e.target.value)"
-            >
-              <md-select-option v-for="proto in authProtocols" :key="proto.value" :value="proto.value">
-                {{ proto.label }}
-              </md-select-option>
-            </md-outlined-select>
-
-            <md-outlined-text-field
-              label="Auth Password"
-              type="password"
-              class="flex-grow"
-              :value="hostModel?.authPassword ?? ''"
-              @input="(e) => updateHostField('authPassword', e.target.value)"
-            ></md-outlined-text-field>
-          </div>
-
-          <div class="control-group">
-            <md-outlined-select
-              label="Privacy Protocol"
-              class="flex-grow"
-              :value="hostModel?.privProtocol ?? ''"
-              @change="(e) => updateHostField('privProtocol', e.target.value)"
-            >
-              <md-select-option v-for="proto in privProtocols" :key="proto.value" :value="proto.value">
-                {{ proto.label }}
-              </md-select-option>
-            </md-outlined-select>
-
-            <md-outlined-text-field
-              label="Privacy Password"
-              type="password"
-              class="flex-grow"
-              :value="hostModel?.privPassword ?? ''"
-              @input="(e) => updateHostField('privPassword', e.target.value)"
-            ></md-outlined-text-field>
-          </div>
-
-          <md-outlined-text-field
-            label="Context Name"
-            :value="hostModel?.contextName ?? ''"
-            @input="(e) => updateHostField('contextName', e.target.value)"
-          ></md-outlined-text-field>
-        </div>
+        </template>
       </div>
-      <div class="modal-footer">
-        <md-text-button @click="closeModal">Cancel</md-text-button>
-        <md-filled-button @click="closeModal">Done</md-filled-button>
+
+      <!-- SNMPv3 Configuration -->
+      <div v-if="isV3" class="v3-controls space-y-4 border-t border-border pt-4">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <UiSelect
+            label="Security Level"
+            :model-value="hostModel?.securityLevel ?? ''"
+            :options="securityLevels"
+            class="w-full"
+            @change="(val) => updateHostField('securityLevel', val)"
+          />
+          <UiInput
+            label="Security Username"
+            :model-value="hostModel?.securityUsername ?? ''"
+            @input="(e) => updateHostField('securityUsername', e.target.value)"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <UiSelect
+            label="Auth Protocol"
+            :model-value="hostModel?.authProtocol ?? ''"
+            :options="authProtocols"
+            class="w-full"
+            @change="(val) => updateHostField('authProtocol', val)"
+          />
+          <UiInput
+            label="Auth Password"
+            type="password"
+            :model-value="hostModel?.authPassword ?? ''"
+            @input="(e) => updateHostField('authPassword', e.target.value)"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <UiSelect
+            label="Privacy Protocol"
+            :model-value="hostModel?.privProtocol ?? ''"
+            :options="privProtocols"
+            class="w-full"
+            @change="(val) => updateHostField('privProtocol', val)"
+          />
+          <UiInput
+            label="Privacy Password"
+            type="password"
+            :model-value="hostModel?.privPassword ?? ''"
+            @input="(e) => updateHostField('privPassword', e.target.value)"
+          />
+        </div>
+
+        <UiInput
+          label="Context Name"
+          :model-value="hostModel?.contextName ?? ''"
+          @input="(e) => updateHostField('contextName', e.target.value)"
+        />
       </div>
     </div>
-  </div>
+
+    <template #footer>
+      <UiButton variant="ghost" size="sm" @click="closeModal">Cancel</UiButton>
+      <UiButton variant="primary" size="sm" @click="closeModal">Done</UiButton>
+    </template>
+  </UiDialog>
 </template>
-
-<style scoped>
-@import '../assets/styles/modal.css';
-
-.modal-content {
-  max-width: 600px;
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-header h2 {
-  margin: 0;
-  font-size: var(--md-sys-typescale-title-large-size);
-}
-
-.control-group {
-  display: flex;
-  gap: var(--spacing-md);
-  align-items: center;
-  margin-bottom: var(--spacing-md);
-}
-
-.v3-controls {
-  margin-top: var(--spacing-lg);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  padding-top: var(--spacing-lg);
-}
-
-.narrow {
-  width: 100px;
-}
-
-.flex-grow {
-  flex: 1;
-}
-</style>
