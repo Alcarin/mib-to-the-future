@@ -1,43 +1,48 @@
 package main
 
 import (
-	"context"
 	"embed"
+	"log"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"mib-to-the-future/backend/app"
 	"mib-to-the-future/backend/services"
 )
 
-//go:embed frontend/dist
+//go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	application := app.NewApp()
+	applicationSvc := app.NewApp()
 	sys := &services.System{}
-	log := &services.Logger{}
+	loggerSvc := &services.Logger{}
 
-	err := wails.Run(&options.App{
-		Title:  "MIB to the Future",
-		Assets: assets,
-		Bind: []interface{}{
-			application,
-			sys,
-			log,
+	wailsApp := application.New(application.Options{
+		Name:        "MIB to the Future",
+		Description: "Desktop application for monitoring and managing network devices using SNMP",
+		Services: []application.Service{
+			application.NewService(applicationSvc),
+			application.NewService(sys),
+			application.NewService(loggerSvc),
 		},
-		OnStartup: func(ctx context.Context) {
-			application.Startup(ctx)
-			log.SetContext(ctx)
-			log.StartDemoLogs()
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
 		},
-		OnShutdown: func(ctx context.Context) {
-			log.StopDemoLogs()
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
 
-	if err != nil {
-		println("Errore avvio:", err.Error())
+	applicationSvc.SetWailsApp(wailsApp)
+	loggerSvc.SetWailsApp(wailsApp)
+
+	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: "MIB to the Future",
+		URL:   "/",
+	})
+
+	if err := wailsApp.Run(); err != nil {
+		log.Fatal(err)
 	}
 }

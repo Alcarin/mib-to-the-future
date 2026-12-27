@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import TableTab from '../components/TableTab.vue'
 import ChartTab from '../components/ChartTab.vue'
 
-vi.mock('../../wailsjs/go/app/App')
+vi.mock('../../bindings/mib-to-the-future/backend/app/app')
 
 vi.mock('@material/web/chips/filter-chip.js', () => ({}))
 vi.mock('@material/web/iconbutton/icon-button.js', () => ({}))
@@ -34,7 +34,7 @@ vi.mock('echarts/components', () => ({
 }))
 vi.mock('echarts/renderers', () => ({ __esModule: true, CanvasRenderer: {} }))
 
-import { FetchTableData, SaveCSVFile, SNMPGet } from '../../wailsjs/go/app/App'
+import { FetchTableData, SaveCSVFile, SNMPGet } from '../../bindings/mib-to-the-future/backend/app/app'
 import { useChartPolling } from '../composables/useChartPolling'
 vi.mock('../composables/useChartPolling')
 

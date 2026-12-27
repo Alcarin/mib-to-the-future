@@ -60,7 +60,7 @@ vi.mock('../composables/useNotifications', () => ({
   }),
 }))
 
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   SNMPGet: vi.fn(),
   SNMPGetNext: vi.fn(),
   SNMPWalk: vi.fn(),
@@ -70,7 +70,7 @@ vi.mock('../../wailsjs/go/app/App', () => ({
 
 const setup = async () => {
   vi.resetModules()
-  const bridge = await import('../../wailsjs/go/app/App')
+  const bridge = await import('../../bindings/mib-to-the-future/backend/app/app')
   bridge.SNMPGet.mockReset()
   bridge.SNMPGetNext.mockReset()
   bridge.SNMPWalk.mockReset()

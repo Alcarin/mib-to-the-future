@@ -2,7 +2,7 @@
  * Composable for SNMP polling functionality in charts
  */
 import { ref, onBeforeUnmount } from 'vue'
-import { SNMPGet } from '../../wailsjs/go/app/App'
+import { SNMPGet } from '../../bindings/mib-to-the-future/backend/app/app'
 import { formatTimeLabel, limitSamples } from '../utils/chartHelpers'
 import { useErrorHandler } from './useErrorHandler'
 

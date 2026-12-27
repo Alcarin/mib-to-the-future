@@ -11,7 +11,7 @@
  */
 import { ref, computed, watch, onMounted, onBeforeUnmount, onActivated, nextTick } from 'vue'
 import { UiButton, UiInput, UiSwitch } from './ui'
-import { SaveCSVFile } from '../../wailsjs/go/app/App'
+import { SaveCSVFile } from '../../bindings/mib-to-the-future/backend/app/app'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { TooltipComponent, GridComponent, DataZoomComponent, LegendComponent, TitleComponent } from 'echarts/components'

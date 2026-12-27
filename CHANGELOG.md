@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Stricter Input Validation**: SNMP `SET` forms validate IPv4 addresses and OIDs more reliably before sending requests.
 
 ### Changed
+- **Upgraded Desktop Runtime to Wails v3**: Migrated the application from Wails v2 to Wails v3.2.0, including updated native dialogs, logging, service lifecycle management, Taskfile-based build configuration, `@wailsio/runtime` bindings, and IPv4 dev-server binding for Windows WebView2.
 - **Crisper, Lighter Icons**: Replaced the large icon font with lightweight vector icons across the entire workspace, cutting frontend asset size by roughly **3.8 MB** for faster startup and sharper rendering on HiDPI displays.
 - **Streamlined Workspace Controls**: Redesigned the top command bar, tab strip, Preferences window, Host Settings, MIB Manager, bookmark modals, log filters, and chart controls for better readability and density.
 - **Smoother Pane Resizing**: Thinner, cleaner split-pane dividers with clear hover feedback.

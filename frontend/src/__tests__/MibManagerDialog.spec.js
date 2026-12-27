@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import MibManagerDialog from '../components/MibManagerDialog.vue'
-import { ListMIBModules, GetMIBStats, LoadMIBFile, DeleteMIBModule, GetMIBModuleDetails } from '../../wailsjs/go/app/App'
+import { ListMIBModules, GetMIBStats, LoadMIBFile, DeleteMIBModule, GetMIBModuleDetails } from '../../bindings/mib-to-the-future/backend/app/app'
 
-vi.mock('../../wailsjs/go/app/App')
+vi.mock('../../bindings/mib-to-the-future/backend/app/app')
 
 describe('MibManagerDialog.vue', () => {
   beforeEach(() => {

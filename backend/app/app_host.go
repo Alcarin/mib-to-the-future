@@ -6,8 +6,6 @@ import (
 
 	"mib-to-the-future/backend/mib"
 	"mib-to-the-future/backend/snmp"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // ListHosts restituisce l'elenco degli host SNMP salvati, ordinati per ultimo utilizzo.
@@ -93,8 +91,6 @@ func (a *App) persistHostUsage(config snmp.Config) {
 	}
 
 	if _, err := a.mibDB.SaveHost(hostConfig); err != nil {
-		if a.ctx != nil {
-			runtime.LogError(a.ctx, fmt.Sprintf("Failed to persist host usage: %v", err))
-		}
+		a.logError(fmt.Sprintf("Failed to persist host usage: %v", err))
 	}
 }

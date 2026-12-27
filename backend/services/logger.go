@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type Livello string
@@ -17,8 +17,27 @@ const (
 
 type Logger struct {
 	ctx      context.Context
+	wailsApp *application.App
 	running  bool
 	stopChan chan struct{}
+}
+
+// SetWailsApp collega l'istanza dell'applicazione Wails v3 per l'emissione degli eventi.
+func (l *Logger) SetWailsApp(w *application.App) {
+	l.wailsApp = w
+}
+
+// ServiceStartup implementa application.ServiceStartup per il ciclo di vita Wails v3.
+func (l *Logger) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	l.SetContext(ctx)
+	l.StartDemoLogs()
+	return nil
+}
+
+// ServiceShutdown implementa application.ServiceShutdown per il ciclo di vita Wails v3.
+func (l *Logger) ServiceShutdown() error {
+	l.StopDemoLogs()
+	return nil
 }
 
 // Deve essere chiamato in OnStartup per avere ctx
@@ -63,13 +82,13 @@ func (l *Logger) StopDemoLogs() {
 }
 
 func (l *Logger) Emit(level Livello, msg string) {
-	if l.ctx == nil {
+	if l.wailsApp == nil {
 		return
 	}
 	payload := map[string]any{
-		"livello":    level,
-		"messaggio":  msg,
-		"timestamp":  time.Now().Format(time.RFC3339),
+		"livello":   level,
+		"messaggio": msg,
+		"timestamp": time.Now().Format(time.RFC3339),
 	}
-	runtime.EventsEmit(l.ctx, "log:event", payload)
+	l.wailsApp.Event.Emit("log:event", payload)
 }

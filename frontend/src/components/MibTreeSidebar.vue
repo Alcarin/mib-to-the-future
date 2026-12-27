@@ -27,7 +27,7 @@ import {
   MoveBookmark,
   MoveBookmarkFolder,
   RenameBookmarkFolder
-} from '../../wailsjs/go/app/App'
+} from '../../bindings/mib-to-the-future/backend/app/app'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import { UiButton } from './ui'
 import DeLoreanHeader from './DeLoreanHeader.vue'

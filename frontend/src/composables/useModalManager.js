@@ -2,7 +2,7 @@
  * @file Composable for managing the state and interactions of various modals.
  */
 import { ref, reactive } from 'vue';
-import { GetMIBNode } from '../../wailsjs/go/app/App';
+import { GetMIBNode } from '../../bindings/mib-to-the-future/backend/app/app';
 import { useNotifications } from './useNotifications';
 import { isWritableNode, createLogEntryId, canonicalTreeOid } from '../utils/snmp';
 
