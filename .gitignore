@@ -1,5 +1,8 @@
 # Build outputs
+bin/
 build/bin/
+.task/
+.wails/
 frontend/dist/
 frontend/dist-ssr/
 

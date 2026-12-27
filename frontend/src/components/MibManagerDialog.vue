@@ -15,7 +15,7 @@ import {
   DeleteMIBModule,
   GetMIBStats,
   GetMIBModuleDetails
-} from '../../wailsjs/go/app/App'
+} from '../../bindings/mib-to-the-future/backend/app/app'
 import { useNotifications } from '../composables/useNotifications'
 import { useErrorHandler } from '../composables/useErrorHandler'
 import ModuleTreeNode from './ModuleTreeNode.vue'

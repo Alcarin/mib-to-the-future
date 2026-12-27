@@ -10,7 +10,7 @@
  */
 import { ref, computed, onMounted, watch } from 'vue'
 import { UiButton, UiInput } from './ui'
-import { FetchTableData, SaveCSVFile } from '../../wailsjs/go/app/App'
+import { FetchTableData, SaveCSVFile } from '../../bindings/mib-to-the-future/backend/app/app'
 import { useErrorHandler } from '../composables/useErrorHandler'
 
 const props = defineProps({

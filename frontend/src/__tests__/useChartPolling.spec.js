@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, nextTick } from 'vue'
 
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   SNMPGet: vi.fn(),
 }))
 
@@ -16,7 +16,7 @@ vi.mock('../composables/useErrorHandler', () => ({
 
 const createPollingWrapper = async (overrides = {}) => {
   vi.resetModules()
-  const bridge = await import('../../wailsjs/go/app/App')
+  const bridge = await import('../../bindings/mib-to-the-future/backend/app/app')
   bridge.SNMPGet.mockReset()
   const module = await import('../composables/useChartPolling')
 
@@ -161,7 +161,7 @@ describe('useChartPolling', () => {
       }
     })
 
-    const bridge = await import('../../wailsjs/go/app/App')
+    const bridge = await import('../../bindings/mib-to-the-future/backend/app/app')
     bridge.SNMPGet.mockResolvedValue({
       timestamp: new Date().toISOString(),
       value: '1'
@@ -198,7 +198,7 @@ describe('useChartPolling', () => {
       }
     })
 
-    const bridge = await import('../../wailsjs/go/app/App')
+    const bridge = await import('../../bindings/mib-to-the-future/backend/app/app')
     bridge.SNMPGet.mockResolvedValue({
       timestamp: new Date().toISOString(),
       value: '42'

@@ -2,7 +2,7 @@
  * @file Composable for managing host state, including loading, saving, and deleting hosts.
  */
 import { ref } from 'vue';
-import { ListHosts, DeleteHost } from '../../wailsjs/go/app/App';
+import { ListHosts, DeleteHost } from '../../bindings/mib-to-the-future/backend/app/app';
 import { toTimestamp, coercePort } from '../utils/formatters';
 
 // Default host state factory

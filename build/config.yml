@@ -1,0 +1,41 @@
+version: '3'
+
+info:
+  companyName: "Francesco Rubeo"
+  productName: "MIB to the Future"
+  productIdentifier: "com.francescorubeo.mib-to-the-future"
+  description: "Desktop application for monitoring and managing network devices using SNMP"
+  copyright: "(c) 2026, Francesco Rubeo"
+  comments: "SNMP & MIB Explorer"
+  version: "0.1.0"
+
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir:
+      - .git
+      - node_modules
+      - frontend
+      - bin
+    file:
+      - .DS_Store
+      - .gitignore
+      - .gitkeep
+      - "*_test.go"
+    watched_extension:
+      - "*.go"
+    git_ignore: true
+  executes:
+    - cmd: wails3 build DEV=true
+      type: blocking
+    - cmd: wails3 task common:dev:frontend
+      type: background
+      readiness:
+        http: "http://127.0.0.1:9245/"
+        timeout: "60s"
+        interval: "200ms"
+    - cmd: wails3 task run
+      type: primary
+      exit_policy: shutdown

@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   ListHosts: vi.fn(),
   DeleteHost: vi.fn(),
 }))
 
 const setup = async () => {
   vi.resetModules()
-  const appBridge = await import('../../wailsjs/go/app/App')
+  const appBridge = await import('../../bindings/mib-to-the-future/backend/app/app')
   appBridge.ListHosts.mockReset()
   appBridge.DeleteHost.mockReset()
   const { useHostManager } = await import('../composables/useHostManager')

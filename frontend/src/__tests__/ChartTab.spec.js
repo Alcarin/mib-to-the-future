@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
 
-vi.mock('../../wailsjs/go/app/App')
+vi.mock('../../bindings/mib-to-the-future/backend/app/app')
 
 const echartsMocks = vi.hoisted(() => ({
   initMock: vi.fn(() => ({

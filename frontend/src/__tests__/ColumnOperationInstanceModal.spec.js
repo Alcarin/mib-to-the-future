@@ -13,7 +13,7 @@ import { useModalManager } from '../composables/useModalManager';
 import { useSnmp } from '../composables/useSnmp';
 
 // Mock delle dipendenze
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   SNMPGet: vi.fn(),
   SNMPGetNext: vi.fn(),
   SNMPSet: vi.fn(),
@@ -121,7 +121,7 @@ describe('Column Operation Instance Modal', () => {
     });
 
     it('dovrebbe eseguire GET con l\'OID completo dopo aver confermato l\'instance ID', async () => {
-      const { SNMPGet } = await import('../../wailsjs/go/app/App');
+      const { SNMPGet } = await import('../../bindings/mib-to-the-future/backend/app/app');
       SNMPGet.mockResolvedValue({
         oid: '1.3.6.1.2.1.2.2.1.10.2',
         value: '123456',
@@ -206,7 +206,7 @@ describe('Column Operation Instance Modal', () => {
     });
 
     it('dovrebbe aprire la modale SET dopo aver confermato l\'instance ID', async () => {
-      const { GetMIBNode, SNMPGet } = await import('../../wailsjs/go/app/App');
+      const { GetMIBNode, SNMPGet } = await import('../../bindings/mib-to-the-future/backend/app/app');
 
       const columnNode = {
         oid: '1.3.6.1.2.1.2.2.1.7',
@@ -251,7 +251,7 @@ describe('Column Operation Instance Modal', () => {
     });
 
     it('dovrebbe eseguire SET con l\'OID completo dopo entrambe le modali', async () => {
-      const { GetMIBNode, SNMPGet, SNMPSet } = await import('../../wailsjs/go/app/App');
+      const { GetMIBNode, SNMPGet, SNMPSet } = await import('../../bindings/mib-to-the-future/backend/app/app');
 
       const columnNode = {
         oid: '1.3.6.1.2.1.2.2.1.7',
@@ -319,7 +319,7 @@ describe('Column Operation Instance Modal', () => {
         syntax: 'TimeTicks',
       };
 
-      const { SNMPGet } = await import('../../wailsjs/go/app/App');
+      const { SNMPGet } = await import('../../bindings/mib-to-the-future/backend/app/app');
       SNMPGet.mockResolvedValue({
         oid: '1.3.6.1.2.1.1.3.0',
         value: '123456',
@@ -347,7 +347,7 @@ describe('Column Operation Instance Modal', () => {
       modalManager.operationInstanceModal.node = null;
       modalManager.operationInstanceModal.operation = null;
 
-      const { GetMIBNode, SNMPGet } = await import('../../wailsjs/go/app/App');
+      const { GetMIBNode, SNMPGet } = await import('../../bindings/mib-to-the-future/backend/app/app');
 
       const scalarNode = {
         oid: '1.3.6.1.2.1.1.5.0',
@@ -408,7 +408,7 @@ describe('Column Operation Instance Modal', () => {
       modalManager.operationInstanceModal.node = null;
       modalManager.operationInstanceModal.operation = null;
 
-      const { GetMIBNode, SNMPGet } = await import('../../wailsjs/go/app/App');
+      const { GetMIBNode, SNMPGet } = await import('../../bindings/mib-to-the-future/backend/app/app');
 
       const columnNode = {
         oid: '1.3.6.1.2.1.2.2.1.7',
@@ -475,7 +475,7 @@ describe('Column Operation Instance Modal', () => {
     });
 
     it('dovrebbe gestire correttamente l\'annullamento della modale SET dopo aver confermato l\'instance', async () => {
-      const { GetMIBNode, SNMPGet } = await import('../../wailsjs/go/app/App');
+      const { GetMIBNode, SNMPGet } = await import('../../bindings/mib-to-the-future/backend/app/app');
 
       const columnNode = {
         oid: '1.3.6.1.2.1.2.2.1.7',

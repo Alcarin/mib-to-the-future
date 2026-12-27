@@ -3,12 +3,12 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import LogTab from '../components/LogTab.vue'
 
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   __esModule: true,
   SaveCSVFile: vi.fn()
 }))
 
-import { SaveCSVFile } from '../../wailsjs/go/app/App'
+import { SaveCSVFile } from '../../bindings/mib-to-the-future/backend/app/app'
 
 beforeEach(() => {
   SaveCSVFile.mockReset()

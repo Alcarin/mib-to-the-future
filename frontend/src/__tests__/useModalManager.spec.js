@@ -8,7 +8,7 @@ vi.mock('../composables/useNotifications', () => ({
   }),
 }))
 
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   GetMIBNode: vi.fn(),
 }))
 
@@ -22,7 +22,7 @@ const getOriginalNodeType = (type) => {
 
 const createManager = async () => {
   vi.resetModules()
-  const appBridge = await import('../../wailsjs/go/app/App')
+  const appBridge = await import('../../bindings/mib-to-the-future/backend/app/app')
   appBridge.GetMIBNode.mockReset()
   const module = await import('../composables/useModalManager')
 

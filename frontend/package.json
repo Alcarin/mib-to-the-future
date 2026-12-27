@@ -16,6 +16,7 @@
     "@tanstack/vue-table": "^9.3.8",
     "@tanstack/vue-virtual": "^3.14.4",
     "@vueuse/core": "^15.1.0",
+    "@wailsio/runtime": "3.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "echarts": "^6.0.0",

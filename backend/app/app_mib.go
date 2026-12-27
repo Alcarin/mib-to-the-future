@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"mib-to-the-future/backend/mib"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const bookmarkRootKey = "bookmarks"
@@ -60,13 +58,14 @@ func (a *App) LoadMIBFile() ([]string, error) {
 	}
 
 	// Apri file dialog
-	filePaths, err := runtime.OpenMultipleFilesDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Select MIB File",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "MIB Files (*.mib, *.txt)", Pattern: "*.mib;*.txt"},
-			{DisplayName: "All Files", Pattern: "*.*"},
-		},
-	})
+	if a.wailsApp == nil {
+		return nil, fmt.Errorf("wails application not initialized")
+	}
+	filePaths, err := a.wailsApp.Dialog.OpenFile().
+		SetTitle("Select MIB File").
+		AddFilter("MIB Files (*.mib, *.txt)", "*.mib;*.txt").
+		AddFilter("All Files", "*.*").
+		PromptForMultipleSelection()
 
 	if err != nil {
 		return nil, err
@@ -92,7 +91,7 @@ func (a *App) LoadMIBFile() ([]string, error) {
 			return nil, fmt.Errorf("failed to load MIB %s: %v", filepath.Base(filePath), err)
 		}
 
-		runtime.LogInfo(a.ctx, fmt.Sprintf("Loaded MIB module: %s", moduleName))
+		a.logInfo(fmt.Sprintf("Loaded MIB module: %s", moduleName))
 		moduleNames = append(moduleNames, moduleName)
 	}
 
@@ -116,7 +115,7 @@ func (a *App) GetMIBTree() ([]*mib.Node, error) {
 	// Recupera la struttura gerarchica dei bookmark
 	hierarchy, err := a.mibDB.GetBookmarkHierarchy()
 	if err != nil {
-		runtime.LogError(a.ctx, fmt.Sprintf("Failed to load bookmarks: %v", err))
+		a.logError(fmt.Sprintf("Failed to load bookmarks: %v", err))
 		hierarchy = nil
 	}
 
@@ -164,7 +163,7 @@ func (a *App) buildBookmarkChildren(folder *mib.BookmarkFolder, parentKey string
 	for _, entry := range folder.Bookmarks {
 		original, err := a.mibDB.GetNode(entry.OID)
 		if err != nil {
-			runtime.LogWarning(a.ctx, fmt.Sprintf("Bookmark OID %s not found in MIB database", entry.OID))
+			a.logWarning(fmt.Sprintf("Bookmark OID %s not found in MIB database", entry.OID))
 			continue
 		}
 
@@ -258,7 +257,7 @@ func (a *App) DeleteMIBModule(moduleName string) error {
 		return fmt.Errorf("failed to delete module: %v", err)
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Deleted MIB module: %s", moduleName))
+	a.logInfo(fmt.Sprintf("Deleted MIB module: %s", moduleName))
 
 	return nil
 }
@@ -331,13 +330,14 @@ func (a *App) ExportMIBTree() (string, error) {
 	}
 
 	// Salva in file
-	filePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Export MIB Tree",
-		DefaultFilename: "mib-tree.json",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "JSON Files", Pattern: "*.json"},
-		},
-	})
+	if a.wailsApp == nil {
+		return jsonData, nil
+	}
+	filePath, err := a.wailsApp.Dialog.SaveFile().
+		SetMessage("Export MIB Tree").
+		SetFilename("mib-tree.json").
+		AddFilter("JSON Files", "*.json").
+		PromptForSingleSelection()
 
 	if err != nil || filePath == "" {
 		return jsonData, nil // Ritorna comunque i dati
@@ -348,7 +348,7 @@ func (a *App) ExportMIBTree() (string, error) {
 		return "", fmt.Errorf("failed to write file: %v", err)
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Exported MIB tree to: %s", filePath))
+	a.logInfo(fmt.Sprintf("Exported MIB tree to: %s", filePath))
 
 	return jsonData, nil
 }
@@ -364,14 +364,15 @@ func (a *App) SaveCSVFile(defaultFilename string, csvContent string) (bool, erro
 		filename += ".csv"
 	}
 
-	filePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:           "Salva CSV",
-		DefaultFilename: filename,
-		Filters: []runtime.FileFilter{
-			{DisplayName: "File CSV", Pattern: "*.csv"},
-			{DisplayName: "Tutti i file", Pattern: "*"},
-		},
-	})
+	if a.wailsApp == nil {
+		return false, fmt.Errorf("wails application not initialized")
+	}
+	filePath, err := a.wailsApp.Dialog.SaveFile().
+		SetMessage("Salva CSV").
+		SetFilename(filename).
+		AddFilter("File CSV", "*.csv").
+		AddFilter("Tutti i file", "*").
+		PromptForSingleSelection()
 	if err != nil {
 		return false, fmt.Errorf("errore durante l'apertura del dialogo di salvataggio: %w", err)
 	}
@@ -383,7 +384,7 @@ func (a *App) SaveCSVFile(defaultFilename string, csvContent string) (bool, erro
 		return false, fmt.Errorf("impossibile scrivere il file CSV: %w", err)
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("CSV salvato in: %s", filePath))
+	a.logInfo(fmt.Sprintf("CSV salvato in: %s", filePath))
 	return true, nil
 }
 
@@ -448,7 +449,7 @@ func (a *App) ReloadMIBDatabase() error {
 	a.mibDB = db
 	a.mibInitErr = nil
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("MIB database reloaded from: %s", dataDir))
+	a.logInfo(fmt.Sprintf("MIB database reloaded from: %s", dataDir))
 
 	return nil
 }
@@ -482,7 +483,7 @@ func (a *App) AddBookmark(oid string, folderKey string) error {
 		target = folderKeyFromID(*folderID)
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Added bookmark: %s (folder=%s)", trimmedOID, target))
+	a.logInfo(fmt.Sprintf("Added bookmark: %s (folder=%s)", trimmedOID, target))
 	return nil
 }
 
@@ -513,7 +514,7 @@ func (a *App) MoveBookmark(oid string, folderKey string) error {
 		target = folderKeyFromID(*folderID)
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Moved bookmark: %s -> %s", trimmedOID, target))
+	a.logInfo(fmt.Sprintf("Moved bookmark: %s -> %s", trimmedOID, target))
 	return nil
 }
 
@@ -536,7 +537,7 @@ func (a *App) RemoveBookmark(oid string) error {
 		return fmt.Errorf("failed to remove bookmark: %w", err)
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Removed bookmark: %s", trimmedOID))
+	a.logInfo(fmt.Sprintf("Removed bookmark: %s", trimmedOID))
 	return nil
 }
 
@@ -572,7 +573,7 @@ func (a *App) CreateBookmarkFolder(name string, parentKey string) (*BookmarkFold
 		CreatedAt: folder.CreatedAt,
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Created bookmark folder: %s (parent=%s)", folder.Name, parentKeyValue))
+	a.logInfo(fmt.Sprintf("Created bookmark folder: %s (parent=%s)", folder.Name, parentKeyValue))
 	return dto, nil
 }
 
@@ -597,7 +598,7 @@ func (a *App) RenameBookmarkFolder(folderKey string, name string) error {
 		return err
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Renamed bookmark folder %s to %s", folderKey, strings.TrimSpace(name)))
+	a.logInfo(fmt.Sprintf("Renamed bookmark folder %s to %s", folderKey, strings.TrimSpace(name)))
 	return nil
 }
 
@@ -621,7 +622,7 @@ func (a *App) DeleteBookmarkFolder(folderKey string) error {
 		return err
 	}
 
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Deleted bookmark folder %s", folderKey))
+	a.logInfo(fmt.Sprintf("Deleted bookmark folder %s", folderKey))
 	return nil
 }
 
@@ -655,6 +656,6 @@ func (a *App) MoveBookmarkFolder(folderKey string, parentKey string) error {
 	if parentID != nil {
 		target = folderKeyFromID(*parentID)
 	}
-	runtime.LogInfo(a.ctx, fmt.Sprintf("Moved bookmark folder %s -> %s", folderKey, target))
+	a.logInfo(fmt.Sprintf("Moved bookmark folder %s -> %s", folderKey, target))
 	return nil
 }

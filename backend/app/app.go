@@ -3,24 +3,75 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 
 	"mib-to-the-future/backend/mib"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // App è la struttura principale dell'applicazione.
 type App struct {
 	ctx           context.Context
+	wailsApp      *application.App
 	mibDB         *mib.Database
 	mibInitErr    error
 	oidNameCache  map[string]string
 	oidBaseCache  map[string]string
 	oidNodeCache  map[string]*mib.Node
 	oidNameCacheM sync.RWMutex
+}
+
+// SetWailsApp collega l'istanza dell'applicazione Wails v3 per dialog e logger.
+func (a *App) SetWailsApp(w *application.App) {
+	a.wailsApp = w
+}
+
+// ServiceStartup implementa application.ServiceStartup per il ciclo di vita Wails v3.
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	a.Startup(ctx)
+	return nil
+}
+
+// ServiceShutdown implementa application.ServiceShutdown per il ciclo di vita Wails v3.
+func (a *App) ServiceShutdown() error {
+	a.shutdown(a.ctx)
+	return nil
+}
+
+func (a *App) logInfo(msg string) {
+	if a != nil && a.wailsApp != nil && a.wailsApp.Logger != nil {
+		a.wailsApp.Logger.Info(msg)
+		return
+	}
+	slog.Info(msg)
+}
+
+func (a *App) logWarning(msg string) {
+	if a != nil && a.wailsApp != nil && a.wailsApp.Logger != nil {
+		a.wailsApp.Logger.Warn(msg)
+		return
+	}
+	slog.Warn(msg)
+}
+
+func (a *App) logError(msg string) {
+	if a != nil && a.wailsApp != nil && a.wailsApp.Logger != nil {
+		a.wailsApp.Logger.Error(msg)
+		return
+	}
+	slog.Error(msg)
+}
+
+func (a *App) logDebug(msg string) {
+	if a != nil && a.wailsApp != nil && a.wailsApp.Logger != nil {
+		a.wailsApp.Logger.Debug(msg)
+		return
+	}
+	slog.Debug(msg)
 }
 
 // NewApp crea una nuova istanza dell'applicazione.
@@ -61,7 +112,7 @@ func (a *App) Startup(ctx context.Context) {
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		a.mibInitErr = fmt.Errorf("failed to resolve user config dir: %w", err)
-		runtime.LogError(ctx, a.mibInitErr.Error())
+		a.logError(a.mibInitErr.Error())
 		return
 	}
 
@@ -72,7 +123,7 @@ func (a *App) Startup(ctx context.Context) {
 	a.mibDB, err = mib.NewDatabase(dataDir)
 	if err != nil {
 		a.mibInitErr = fmt.Errorf("failed to initialize MIB database in %s: %w", dataDir, err)
-		runtime.LogError(ctx, a.mibInitErr.Error())
+		a.logError(a.mibInitErr.Error())
 		return
 	}
 	a.mibInitErr = nil
@@ -80,21 +131,21 @@ func (a *App) Startup(ctx context.Context) {
 	// Esegui migrazioni del database
 	if err := a.runMigrations(); err != nil {
 		a.mibInitErr = fmt.Errorf("database migration failed: %w", err)
-		runtime.LogError(ctx, a.mibInitErr.Error())
+		a.logError(a.mibInitErr.Error())
 		return
 	}
 
 	// Precarica i MIB standard comuni all'avvio per evitare errori di dipendenze mancanti
-	runtime.LogInfo(ctx, "Preloading standard MIB modules...")
+	a.logInfo("Preloading standard MIB modules...")
 	parser := mib.NewParser(a.mibDB)
 	if err := parser.PreloadStandardMIBs(dataDir); err != nil {
 		// Non è un errore fatale, logga e continua
-		runtime.LogWarning(ctx, fmt.Sprintf("Failed to preload some standard MIBs: %v", err))
+		a.logWarning(fmt.Sprintf("Failed to preload some standard MIBs: %v", err))
 	} else {
-		runtime.LogInfo(ctx, "Standard MIBs preloaded successfully")
+		a.logInfo("Standard MIBs preloaded successfully")
 	}
 
-	runtime.LogInfo(ctx, fmt.Sprintf("MIB database ready at: %s", dataDir))
+	a.logInfo(fmt.Sprintf("MIB database ready at: %s", dataDir))
 }
 
 // runMigrations esegue le migrazioni del database.

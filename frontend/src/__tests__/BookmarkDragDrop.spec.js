@@ -12,9 +12,9 @@ import {
   GetMIBTree,
   MoveBookmark,
   MoveBookmarkFolder
-} from '../../wailsjs/go/app/App'
+} from '../../bindings/mib-to-the-future/backend/app/app'
 
-vi.mock('../../wailsjs/go/app/App')
+vi.mock('../../bindings/mib-to-the-future/backend/app/app')
 
 vi.mock('splitpanes', () => ({
   Splitpanes: {

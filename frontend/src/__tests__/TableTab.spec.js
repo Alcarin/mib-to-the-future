@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import TableTab from '../components/TableTab.vue'
 
-vi.mock('../../wailsjs/go/app/App', () => ({
+vi.mock('../../bindings/mib-to-the-future/backend/app/app', () => ({
   FetchTableData: vi.fn(),
   SaveCSVFile: vi.fn()
 }))
@@ -16,7 +16,7 @@ vi.mock('../composables/useErrorHandler', () => ({
   }),
 }))
 
-import { FetchTableData } from '../../wailsjs/go/app/App'
+import { FetchTableData } from '../../bindings/mib-to-the-future/backend/app/app'
 
 describe('TableTab.vue', () => {
   const baseTabInfo = {

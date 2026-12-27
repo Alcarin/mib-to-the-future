@@ -4,7 +4,7 @@
 import { nextTick } from 'vue';
 import {
   SNMPGet, SNMPGetNext, SNMPWalk, SNMPGetBulk, SNMPSet
-} from '../../wailsjs/go/app/App';
+} from '../../bindings/mib-to-the-future/backend/app/app';
 import { useHostManager } from './useHostManager';
 import { useOidSelection } from './useOidSelection';
 import { useTabsManager } from './useTabsManager';

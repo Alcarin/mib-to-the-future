@@ -6,8 +6,6 @@ import (
 
 	"mib-to-the-future/backend/mib"
 	"mib-to-the-future/backend/snmp"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // normalizeOIDKey normalizza un OID rimuovendo i punti iniziali e gli spazi.
@@ -235,7 +233,7 @@ func (a *App) resolveOIDName(oid string) string {
 	}
 
 	if lastErr != nil {
-		runtime.LogDebug(a.ctx, fmt.Sprintf("resolveOIDName fallback for %s: %v", primaryKey, lastErr))
+		a.logDebug(fmt.Sprintf("resolveOIDName fallback for %s: %v", primaryKey, lastErr))
 	}
 	a.cacheResolvedName("", primaryKey)
 	return ""
