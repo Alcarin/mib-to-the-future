@@ -4,6 +4,7 @@
 import { ref, onBeforeUnmount } from 'vue'
 import { SNMPGet } from '../../bindings/mib-to-the-future/backend/app/app'
 import { formatTimeLabel, limitSamples } from '../utils/chartHelpers'
+import { buildSnmpConfig as buildCanonicalSnmpConfig } from '../utils/snmp'
 import { useErrorHandler } from './useErrorHandler'
 
 export function useChartPolling(props) {
@@ -24,6 +25,8 @@ export function useChartPolling(props) {
   const lastSampleTimestamp = ref(null)
 
   let pollingTimer = null
+  let isUnmounted = false
+  let sampleSeq = 0
 
   // Helpers
   const toTimestamp = (ts) => {
@@ -54,65 +57,30 @@ export function useChartPolling(props) {
     return isNaN(num) ? null : num
   }
 
-  const buildSnmpConfig = () => {
-    const hc = props.tabInfo?.hostSnapshot || props.hostConfig || {}
-    const rawAddress = hc.address ?? hc.host ?? ''
-    const address = typeof rawAddress === 'string' ? rawAddress.trim() : ''
-    if (!address) {
-      return null
-    }
-
-    const version = typeof hc.version === 'string' && hc.version ? hc.version : 'v2c'
-    const normalizedVersion = version.toLowerCase()
-
-    const coerceNumber = (value, fallback) => {
-      const numberValue = Number(value)
-      return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : fallback
-    }
-
-    const config = {
-      host: address,
-      port: coerceNumber(hc.port, 161),
-      community: hc.community || 'public',
-      version,
-      timeout: coerceNumber(hc.timeout, 5),
-      retries: coerceNumber(hc.retries, 1),
-      contextName: hc.contextName ?? '',
-      securityLevel: hc.securityLevel ?? '',
-      securityUsername: hc.securityUsername ?? '',
-      authProtocol: hc.authProtocol ?? '',
-      authPassword: hc.authPassword ?? '',
-      privProtocol: hc.privProtocol ?? '',
-      privPassword: hc.privPassword ?? ''
-    }
-
-    if (normalizedVersion !== 'v3') {
-      config.contextName = ''
-      config.securityLevel = ''
-      config.securityUsername = ''
-      config.authProtocol = ''
-      config.authPassword = ''
-      config.privProtocol = ''
-      config.privPassword = ''
-    }
-
-    return config
-  }
+  const buildSnmpConfig = () =>
+    buildCanonicalSnmpConfig(props.tabInfo?.hostSnapshot || props.hostConfig, {
+      includeTransportDefaults: true
+    })
 
   // Core polling functions
   const fetchSample = async (config) => {
-    if (isFetching.value) {
+    if (isFetching.value || isUnmounted) {
       return
     }
     isFetching.value = true
     try {
       const result = await SNMPGet(config, props.tabInfo?.oid)
+      if (isUnmounted) {
+        return
+      }
       if (!result) {
         throw new Error('No SNMP result received.')
       }
       appendSample(result)
     } catch (err) {
-      handleError(err, 'SNMP request failed')
+      if (!isUnmounted) {
+        handleError(err, 'SNMP request failed')
+      }
     } finally {
       isFetching.value = false
     }
@@ -132,8 +100,9 @@ export function useChartPolling(props) {
       }
     }
 
+    sampleSeq += 1
     const newSample = {
-      id: `sample-${timestampMs}-${samples.value.length}`,
+      id: `sample-${timestampMs}-${sampleSeq}`,
       timestamp: timestampMs,
       label: formatTimeLabel(timestampMs),
       rawValue: numericRaw,
@@ -144,8 +113,10 @@ export function useChartPolling(props) {
     }
 
     samples.value = limitSamples([...samples.value, newSample])
-    lastRawValue.value = numericRaw
-    lastSampleTimestamp.value = timestampMs
+    if (numericRaw !== null) {
+      lastRawValue.value = numericRaw
+      lastSampleTimestamp.value = timestampMs
+    }
   }
 
   const pausePolling = () => {
@@ -157,7 +128,7 @@ export function useChartPolling(props) {
 
   const schedulePolling = () => {
     pausePolling()
-    if (!isPolling.value) {
+    if (!isPolling.value || isUnmounted) {
       return
     }
     const intervalMs = Math.max(1000, Math.round(Number(pollingInterval.value) * 1000))
@@ -221,7 +192,8 @@ export function useChartPolling(props) {
 
   // Cleanup
   onBeforeUnmount(() => {
-    pausePolling()
+    isUnmounted = true
+    stopPolling()
   })
 
   return {

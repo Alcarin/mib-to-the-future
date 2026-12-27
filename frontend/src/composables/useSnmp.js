@@ -10,7 +10,7 @@ import { useOidSelection } from './useOidSelection';
 import { useTabsManager } from './useTabsManager';
 import { useNotifications } from './useNotifications';
 import {
-  buildLogEntry, createLogEntryId, getResultDisplayValue, getResultRawValue, getResultSyntax, getOriginalNodeType
+  buildLogEntry, buildSnmpConfig as buildCanonicalSnmpConfig, createLogEntryId, getResultDisplayValue, getResultRawValue, getResultSyntax, getOriginalNodeType
 } from '../utils/snmp';
 
 /**
@@ -23,43 +23,11 @@ import {
 export function useSnmp({ openSetModalForOid, openOperationInstanceModal }) {
   const { host, loadSavedHosts } = useHostManager();
   const { selectedOid, selectedOperation } = useOidSelection();
-  const { findTargetLogTab, prependLogEntry, replaceLogEntry } = useTabsManager();
+  const { findTargetLogTab, prependLogEntry, replaceLogEntry, replaceAndPrependLogEntries } = useTabsManager();
   const { addNotification } = useNotifications();
 
-  const buildSnmpConfig = (useWriteCommunity = false) => {
-    const version = host.value.version ?? 'v2c';
-    const readCommunity = host.value.community ?? 'public';
-    const preferredWrite = host.value.writeCommunity ?? readCommunity;
-
-    const config = {
-      host: host.value.address,
-      port: host.value.port,
-      community: useWriteCommunity && preferredWrite ? preferredWrite : readCommunity,
-      writeCommunity: preferredWrite,
-      version,
-      contextName: host.value.contextName ?? '',
-      securityLevel: host.value.securityLevel ?? '',
-      securityUsername: host.value.securityUsername ?? '',
-      authProtocol: host.value.authProtocol ?? '',
-      authPassword: host.value.authPassword ?? '',
-      privProtocol: host.value.privProtocol ?? '',
-      privPassword: host.value.privPassword ?? ''
-    };
-
-    if ((version ?? '').toLowerCase() !== 'v3') {
-      config.contextName = ''
-      config.securityLevel = ''
-      config.securityUsername = ''
-      config.authProtocol = ''
-      config.authPassword = ''
-      config.privProtocol = ''
-      config.privPassword = ''
-    } else {
-      config.writeCommunity = ''
-    }
-
-    return config;
-  };
+  const buildSnmpConfig = (useWriteCommunity = false) =>
+    buildCanonicalSnmpConfig(host.value, { useWriteCommunity, allowEmptyHost: true });
 
   async function handleExecuteSnmpOperation(options = {}) {
     const operation = String(options.operation ?? selectedOperation.value ?? 'get').toLowerCase();
@@ -132,56 +100,62 @@ export function useSnmp({ openSetModalForOid, openOperationInstanceModal }) {
           break;
         case 'walk': {
           const walkResults = await SNMPWalk(config, targetOid);
-          for (let idx = 0; idx < walkResults.length; idx += 1) {
-            const item = walkResults[idx];
-            const displayValue = getResultDisplayValue(item);
-            const rawValue = getResultRawValue(item);
-            const enriched = buildLogEntry({
-              id: idx === 0 ? trackedEntry.id : createLogEntryId(),
-              timestamp: item.timestamp,
-              operation: 'walk',
-              oid: item.oid,
-              host: hostLabel,
-              status: 'success',
-              value: displayValue,
-              rawValue,
-              syntax: getResultSyntax(item),
-              responseTime: item.responseTime,
-              resolvedName: item.resolvedName
-            });
-
-            if (idx === 0) {
-              trackedEntry = replaceLogEntry(logTab, trackedEntry, enriched);
+          if (walkResults.length > 0) {
+            const enrichedList = walkResults.map((item, idx) =>
+              buildLogEntry({
+                id: idx === 0 ? trackedEntry.id : createLogEntryId(),
+                timestamp: item.timestamp,
+                operation: 'walk',
+                oid: item.oid,
+                host: hostLabel,
+                status: 'success',
+                value: getResultDisplayValue(item),
+                rawValue: getResultRawValue(item),
+                syntax: getResultSyntax(item),
+                responseTime: item.responseTime,
+                resolvedName: item.resolvedName
+              })
+            );
+            const [first, ...rest] = enrichedList;
+            const extraNewestFirst = rest.reverse();
+            if (replaceAndPrependLogEntries) {
+              trackedEntry = replaceAndPrependLogEntries(logTab, trackedEntry, first, extraNewestFirst);
             } else {
-              prependLogEntry(logTab, enriched);
+              trackedEntry = replaceLogEntry(logTab, trackedEntry, first);
+              for (let i = extraNewestFirst.length - 1; i >= 0; i -= 1) {
+                prependLogEntry(logTab, extraNewestFirst[i]);
+              }
             }
           }
           return { result: walkResults, entry: trackedEntry };
         }
         case 'getbulk': {
           const bulkResults = await SNMPGetBulk(config, targetOid, 10);
-          for (let idx = 0; idx < bulkResults.length; idx += 1) {
-            const item = bulkResults[idx];
-            const displayValue = getResultDisplayValue(item);
-            const rawValue = getResultRawValue(item);
-            const enriched = buildLogEntry({
-              id: idx === 0 ? trackedEntry.id : createLogEntryId(),
-              timestamp: item.timestamp,
-              operation: 'getbulk',
-              oid: item.oid,
-              host: hostLabel,
-              status: 'success',
-              value: displayValue,
-              rawValue,
-              syntax: getResultSyntax(item),
-              responseTime: item.responseTime,
-              resolvedName: item.resolvedName
-            });
-
-            if (idx === 0) {
-              trackedEntry = replaceLogEntry(logTab, trackedEntry, enriched);
+          if (bulkResults.length > 0) {
+            const enrichedList = bulkResults.map((item, idx) =>
+              buildLogEntry({
+                id: idx === 0 ? trackedEntry.id : createLogEntryId(),
+                timestamp: item.timestamp,
+                operation: 'getbulk',
+                oid: item.oid,
+                host: hostLabel,
+                status: 'success',
+                value: getResultDisplayValue(item),
+                rawValue: getResultRawValue(item),
+                syntax: getResultSyntax(item),
+                responseTime: item.responseTime,
+                resolvedName: item.resolvedName
+              })
+            );
+            const [first, ...rest] = enrichedList;
+            const extraNewestFirst = rest.reverse();
+            if (replaceAndPrependLogEntries) {
+              trackedEntry = replaceAndPrependLogEntries(logTab, trackedEntry, first, extraNewestFirst);
             } else {
-              prependLogEntry(logTab, enriched);
+              trackedEntry = replaceLogEntry(logTab, trackedEntry, first);
+              for (let i = extraNewestFirst.length - 1; i >= 0; i -= 1) {
+                prependLogEntry(logTab, extraNewestFirst[i]);
+              }
             }
           }
           return { result: bulkResults, entry: trackedEntry };

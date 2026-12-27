@@ -95,6 +95,8 @@ func (a *App) LoadMIBFile() ([]string, error) {
 		moduleNames = append(moduleNames, moduleName)
 	}
 
+	a.invalidateOIDCache()
+
 	return moduleNames, nil
 }
 
@@ -209,25 +211,6 @@ func (a *App) GetMIBNode(oid string) (*mib.Node, error) {
 	return node, nil
 }
 
-// SearchMIBNodes cerca nodi nel database MIB che corrispondono a una query.
-// La ricerca viene effettuata sia sul nome del nodo che sull'OID.
-// Parametri:
-//   - query: la stringa di testo da cercare.
-//
-// Ritorna una slice di nodi MIB che corrispondono alla ricerca, o un errore.
-func (a *App) SearchMIBNodes(query string) ([]*mib.Node, error) {
-	if a.mibDB == nil {
-		return nil, a.mibNotInitializedErr()
-	}
-
-	nodes, err := a.mibDB.SearchNodes(query)
-	if err != nil {
-		return nil, fmt.Errorf("search failed: %v", err)
-	}
-
-	return nodes, nil
-}
-
 // ListMIBModules restituisce l'elenco dei moduli MIB caricati con le statistiche principali.
 func (a *App) ListMIBModules() ([]mib.ModuleSummary, error) {
 	if a.mibDB == nil {
@@ -257,6 +240,7 @@ func (a *App) DeleteMIBModule(moduleName string) error {
 		return fmt.Errorf("failed to delete module: %v", err)
 	}
 
+	a.invalidateOIDCache()
 	a.logInfo(fmt.Sprintf("Deleted MIB module: %s", moduleName))
 
 	return nil
@@ -316,43 +300,6 @@ func (a *App) GetMIBModuleDetails(moduleName string) (*ModuleDetails, error) {
 	}, nil
 }
 
-// ExportMIBTree esporta l'intero albero MIB in formato JSON.
-// Se l'utente seleziona un percorso, il file JSON viene salvato su disco.
-// Ritorna la stringa JSON dell'albero e un errore se il salvataggio fallisce.
-func (a *App) ExportMIBTree() (string, error) {
-	if a.mibDB == nil {
-		return "", a.mibNotInitializedErr()
-	}
-
-	jsonData, err := a.mibDB.ExportTree()
-	if err != nil {
-		return "", fmt.Errorf("failed to export tree: %v", err)
-	}
-
-	// Salva in file
-	if a.wailsApp == nil {
-		return jsonData, nil
-	}
-	filePath, err := a.wailsApp.Dialog.SaveFile().
-		SetMessage("Export MIB Tree").
-		SetFilename("mib-tree.json").
-		AddFilter("JSON Files", "*.json").
-		PromptForSingleSelection()
-
-	if err != nil || filePath == "" {
-		return jsonData, nil // Ritorna comunque i dati
-	}
-
-	// Scrivi file
-	if err := os.WriteFile(filePath, []byte(jsonData), 0644); err != nil {
-		return "", fmt.Errorf("failed to write file: %v", err)
-	}
-
-	a.logInfo(fmt.Sprintf("Exported MIB tree to: %s", filePath))
-
-	return jsonData, nil
-}
-
 // SaveCSVFile apre un dialogo di salvataggio e scrive su disco il contenuto CSV fornito.
 // Restituisce true se il file è stato salvato, false se l'utente annulla l'operazione.
 func (a *App) SaveCSVFile(defaultFilename string, csvContent string) (bool, error) {
@@ -386,72 +333,6 @@ func (a *App) SaveCSVFile(defaultFilename string, csvContent string) (bool, erro
 
 	a.logInfo(fmt.Sprintf("CSV salvato in: %s", filePath))
 	return true, nil
-}
-
-// GetMIBNodeByName cerca un nodo MIB nel database usando il suo nome.
-// Parametri:
-//   - name: il nome del nodo da cercare.
-//
-// Ritorna un puntatore al nodo MIB se trovato, altrimenti un errore.
-func (a *App) GetMIBNodeByName(name string) (*mib.Node, error) {
-	if a.mibDB == nil {
-		return nil, a.mibNotInitializedErr()
-	}
-
-	node, err := a.mibDB.GetNodeByName(name)
-	if err != nil {
-		return nil, fmt.Errorf("node not found: %v", err)
-	}
-
-	return node, nil
-}
-
-// GetMIBNodeAncestors restituisce la catena di antenati di un nodo MIB a partire dall'OID fornito.
-func (a *App) GetMIBNodeAncestors(oid string) ([]*mib.Node, error) {
-	if a.mibDB == nil {
-		return nil, a.mibNotInitializedErr()
-	}
-	if oid == "" {
-		return nil, fmt.Errorf("invalid OID")
-	}
-
-	nodes, err := a.mibDB.GetNodeAncestors(oid)
-	if err != nil {
-		return nil, fmt.Errorf("failed to resolve ancestors: %v", err)
-	}
-
-	return nodes, nil
-}
-
-// ReloadMIBDatabase chiude e ricarica il database MIB dalla sua posizione su disco.
-// Funzione utile principalmente per scopi di debug.
-// Ritorna un errore se il ricaricamento fallisce.
-func (a *App) ReloadMIBDatabase() error {
-	if a.mibDB != nil {
-		a.mibDB.Close()
-		a.mibDB = nil
-	}
-
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		a.mibInitErr = fmt.Errorf("failed to resolve user config dir: %w", err)
-		return a.mibInitErr
-	}
-
-	dataDir := filepath.Join(configDir, "MIB to the Future")
-
-	db, err := mib.NewDatabase(dataDir)
-	if err != nil {
-		a.mibInitErr = fmt.Errorf("failed to reload database from %s: %w", dataDir, err)
-		return a.mibInitErr
-	}
-
-	a.mibDB = db
-	a.mibInitErr = nil
-
-	a.logInfo(fmt.Sprintf("MIB database reloaded from: %s", dataDir))
-
-	return nil
 }
 
 // AddBookmark aggiunge un OID alla lista dei bookmark in una cartella facoltativa.

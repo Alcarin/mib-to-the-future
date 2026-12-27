@@ -221,4 +221,23 @@ describe('useTabsManager', () => {
 
     expect(manager.findTargetLogTab().id).toBe(manager.tabs.value[newTabIndex].id)
   })
+
+  it('aggiorna in batch le voci di log con replaceAndPrependLogEntries preservando ordine e cap', async () => {
+    const manager = await setup()
+    const logTab = manager.findTargetLogTab()
+    const pending = manager.prependLogEntry(logTab, { id: 'walk-0', status: 'pending' })
+
+    const updated = manager.replaceAndPrependLogEntries(
+      logTab,
+      pending,
+      { id: 'walk-0', status: 'success', oid: '1.3.6.1.1' },
+      [
+        { id: 'walk-2', status: 'success', oid: '1.3.6.1.3' },
+        { id: 'walk-1', status: 'success', oid: '1.3.6.1.2' },
+      ]
+    )
+
+    expect(updated.oid).toBe('1.3.6.1.1')
+    expect(logTab.data.map(e => e.id)).toEqual(['walk-2', 'walk-1', 'walk-0'])
+  })
 })

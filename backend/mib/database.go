@@ -108,9 +108,10 @@ func NewDatabase(dataDir string) (*Database, error) {
 
 	dbPath := filepath.Join(dataDir, "mibs.db")
 
-	// Apri database senza parametri extra nel percorso: su Windows caratteri come `?`
-	// rendono il nome file invalido. Abilitiamo le foreign key con un PRAGMA esplicito.
-	db, err := sql.Open("sqlite", dbPath)
+	// Apri database con URI file: e parametri _pragma così foreign_keys, busy_timeout
+	// e WAL vengono applicati automaticamente su OGNI connessione del pool (anche su Windows).
+	dsn := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)", filepath.ToSlash(dbPath))
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database %q: %w", dbPath, err)
 	}
@@ -351,16 +352,6 @@ func (d *Database) EnsureHostConfigSchema() error {
 	}
 
 	return nil
-}
-
-// IsNew controlla se il database è stato appena creato (controllando se ci sono moduli).
-func (d *Database) IsNew() (bool, error) {
-	var count int
-	err := d.db.QueryRow("SELECT COUNT(*) FROM mib_modules").Scan(&count)
-	if err != nil {
-		return false, fmt.Errorf("failed to count modules: %v", err)
-	}
-	return count == 0, nil
 }
 
 // Close chiude la connessione al database
@@ -828,47 +819,6 @@ func (d *Database) getAllNodes() ([]*Node, error) {
 	return nodes, rows.Err()
 }
 
-// getRootNodes recupera i nodi senza parent
-func (d *Database) getRootNodes() ([]*Node, error) {
-	rows, err := d.db.Query(`
-		SELECT id, oid, name, type, syntax, access, status, description
-		FROM mib_nodes WHERE parent_oid IS NULL
-		ORDER BY oid
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var nodes []*Node
-	for rows.Next() {
-		node := &Node{}
-		var syntax, access, status, description sql.NullString
-		err := rows.Scan(
-			&node.ID, &node.OID, &node.Name, &node.Type,
-			&syntax, &access, &status, &description,
-		)
-		if err != nil {
-			return nil, err
-		}
-		if syntax.Valid {
-			node.Syntax = syntax.String
-		}
-		if access.Valid {
-			node.Access = access.String
-		}
-		if status.Valid {
-			node.Status = status.String
-		}
-		if description.Valid {
-			node.Description = description.String
-		}
-		nodes = append(nodes, node)
-	}
-
-	return nodes, rows.Err()
-}
-
 // SearchNodes cerca nodi per nome o OID
 func (d *Database) SearchNodes(query string) ([]*Node, error) {
 	rows, err := d.db.Query(`
@@ -1162,24 +1112,4 @@ func (d *Database) GetStats() (map[string]int, error) {
 	}
 
 	return stats, nil
-}
-
-// GetBookmarks recupera tutti gli OID dei bookmark
-func (d *Database) GetBookmarks() ([]string, error) {
-	rows, err := d.db.Query("SELECT oid FROM bookmarks ORDER BY created_at DESC")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var oids []string
-	for rows.Next() {
-		var oid string
-		if err := rows.Scan(&oid); err != nil {
-			return nil, err
-		}
-		oids = append(oids, oid)
-	}
-
-	return oids, rows.Err()
 }

@@ -269,3 +269,15 @@ func (a *App) decorateResultValue(result *snmp.Result) {
 		}
 	}
 }
+
+// invalidateOIDCache svuota le cache di risoluzione OID (da chiamare dopo modifiche ai MIB).
+func (a *App) invalidateOIDCache() {
+	if a == nil {
+		return
+	}
+	a.oidNameCacheM.Lock()
+	a.oidNameCache = make(map[string]string)
+	a.oidBaseCache = make(map[string]string)
+	a.oidNodeCache = make(map[string]*mib.Node)
+	a.oidNameCacheM.Unlock()
+}

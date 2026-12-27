@@ -21,12 +21,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Smoother Drag-and-Drop Reordering**: Replaced manual HTML5 drag-and-drop on workspace tabs and bookmark folders/entries with `@atlaskit/pragmatic-drag-and-drop`, adding crisp drop-edge indicators and more reliable reordering.
 - **Smoother Pane Resizing**: Thinner, cleaner split-pane dividers with clear hover feedback.
 - **Theme Persistence**: Light/dark mode and accent color preferences now automatically follow system appearance changes until you pick a custom preference.
+- **Faster SNMP Walks & Table Loading**: SNMPv2c and SNMPv3 `WALK` and table queries now use `GETBULK` (`BulkWalk`) instead of single-OID `GETNEXT` requests, dramatically reducing round-trips on large tables.
+- **Virtualized Log & Table Views**: `LogTab` and `TableTab` now render only visible rows using virtual scrolling, batching large walk/bulk results (capped at 5,000 log entries) to keep the UI smooth under heavy output.
+- **Faster Startup**: Charts (`ECharts`), MIB Manager, and SET dialogs are now lazy-loaded on demand, reducing the initial frontend JavaScript bundle by ~53%.
+- **Reduced Disk I/O During Polling**: Repeated host usage writes to SQLite are now throttled during frequent polling while immediately persisting configuration changes.
 
 ### Fixed
 - Fixed missing elevation shadow and inconsistent heading sizes in modals and sidebars.
 - Fixed a CSS alignment typo in the MIB Manager status view.
 - Fixed theme adaptation for toast notifications and context menus (previously using hardcoded colors).
 - Improved local development compatibility with Windows WebView2 dev server hostnames.
+- Fixed an issue where opening a table or polling a chart could overwrite a host's saved SNMP write community.
+- Fixed stale OID name/syntax resolution after importing or deleting MIB modules by invalidating the OID cache automatically.
+- Fixed a polling timer leak when closing a chart tab while an initial SNMP request was still in flight.
+- Fixed SNMP `GET`, `GETNEXT`, and `GETBULK` responses ignoring SNMP protocol error flags and added upper-bound port validation (`<= 65535`).
+- Fixed SQLite `foreign_keys`, `busy_timeout`, and `WAL` settings to apply consistently across all pooled connections.
+- Removed a leftover background demo logger service and unused frontend/backend code and dependencies.
 
 ---
 

@@ -56,6 +56,9 @@ func NewClient(config Config) (*Client, error) {
 	if port <= 0 {
 		port = 161
 	}
+	if port > 65535 {
+		return nil, fmt.Errorf("porta SNMP non valida: %d (deve essere compresa tra 1 e 65535)", port)
+	}
 
 	client := &gosnmp.GoSNMP{
 		Target:  host,
@@ -205,8 +208,17 @@ func (c *Client) Get(oid string) (*Result, error) {
 		}, err
 	}
 
-	if len(result.Variables) == 0 {
+	if result == nil || len(result.Variables) == 0 {
 		return nil, fmt.Errorf("no data received")
+	}
+
+	if result.Error != gosnmp.NoError {
+		return &Result{
+			OID:          oid,
+			Status:       "error",
+			ResponseTime: time.Since(start).Milliseconds(),
+			Timestamp:    time.Now().Format(time.RFC3339),
+		}, fmt.Errorf("SNMP error: %s (index %d)", result.Error, result.ErrorIndex)
 	}
 
 	variable := result.Variables[0]
@@ -241,8 +253,17 @@ func (c *Client) GetNext(oid string) (*Result, error) {
 		}, err
 	}
 
-	if len(result.Variables) == 0 {
+	if result == nil || len(result.Variables) == 0 {
 		return nil, fmt.Errorf("no data received")
+	}
+
+	if result.Error != gosnmp.NoError {
+		return &Result{
+			OID:          oid,
+			Status:       "error",
+			ResponseTime: time.Since(start).Milliseconds(),
+			Timestamp:    time.Now().Format(time.RFC3339),
+		}, fmt.Errorf("SNMP error: %s (index %d)", result.Error, result.ErrorIndex)
 	}
 
 	variable := result.Variables[0]
@@ -257,7 +278,7 @@ func (c *Client) GetNext(oid string) (*Result, error) {
 	}, nil
 }
 
-// Walk esegue SNMP WALK
+// Walk esegue SNMP WALK (usa BulkWalk su v2c/v3 per ridurre drasticamente i round-trip di rete).
 func (c *Client) Walk(oid string) ([]Result, error) {
 	start := time.Now()
 
@@ -268,8 +289,7 @@ func (c *Client) Walk(oid string) ([]Result, error) {
 	defer c.Close()
 
 	results := []Result{}
-
-	err = c.snmp.Walk(oid, func(variable gosnmp.SnmpPDU) error {
+	walkFn := func(variable gosnmp.SnmpPDU) error {
 		results = append(results, Result{
 			OID:          variable.Name,
 			Value:        formatPDUValue(variable),
@@ -279,7 +299,16 @@ func (c *Client) Walk(oid string) ([]Result, error) {
 			Timestamp:    time.Now().Format(time.RFC3339),
 		})
 		return nil
-	})
+	}
+
+	if c.snmp.Version == gosnmp.Version1 {
+		err = c.snmp.Walk(oid, walkFn)
+	} else {
+		if c.snmp.MaxRepetitions == 0 {
+			c.snmp.MaxRepetitions = 25
+		}
+		err = c.snmp.BulkWalk(oid, walkFn)
+	}
 
 	if err != nil {
 		return results, err
@@ -303,6 +332,12 @@ func (c *Client) GetBulk(oid string, maxRepetitions uint8) ([]Result, error) {
 	result, err := c.snmp.GetBulk([]string{oid}, 0, uint32(maxRepetitions))
 	if err != nil {
 		return nil, err
+	}
+	if result == nil {
+		return nil, fmt.Errorf("no data received")
+	}
+	if result.Error != gosnmp.NoError {
+		return nil, fmt.Errorf("SNMP error: %s (index %d)", result.Error, result.ErrorIndex)
 	}
 
 	results := []Result{}
@@ -418,21 +453,6 @@ func toByteSlice(value interface{}) ([]byte, bool) {
 	default:
 		return nil, false
 	}
-}
-
-// isPrintableASCII verifica se tutti i byte rientrano nel range ASCII stampabile.
-func isPrintableASCII(data []byte) bool {
-	if len(data) == 0 {
-		return true
-	}
-
-	for _, b := range data {
-		if b < 32 || b > 126 {
-			return false
-		}
-	}
-
-	return true
 }
 
 func buildSetPDU(oid string, valueType string, raw interface{}) (gosnmp.SnmpPDU, error) {

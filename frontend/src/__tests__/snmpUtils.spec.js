@@ -56,4 +56,42 @@ describe('snmp utils', () => {
     expect(utils.buildInstanceOid('1.2.3', ' 1.0 ')).toBe('1.2.3.1.0')
     expect(utils.buildInstanceOid('1.2.3', '1.2.3.4')).toBe('1.2.3.4')
   })
+
+  it('costruisce configurazioni SNMP normalizzate preservando writeCommunity', async () => {
+    const utils = await loadUtils()
+    expect(utils.buildSnmpConfig({ address: '   ' })).toBeNull()
+
+    const v2c = utils.buildSnmpConfig({
+      address: '10.0.0.1',
+      port: '162',
+      community: 'public',
+      writeCommunity: 'private',
+      version: 'v2c',
+      securityUsername: 'shouldBeCleared',
+    })
+    expect(v2c).toMatchObject({
+      host: '10.0.0.1',
+      port: 162,
+      community: 'public',
+      writeCommunity: 'private',
+      version: 'v2c',
+      securityUsername: '',
+    })
+
+    const v2cSet = utils.buildSnmpConfig(
+      { address: '10.0.0.1', community: 'public', writeCommunity: 'private', version: 'v2c' },
+      { useWriteCommunity: true }
+    )
+    expect(v2cSet.community).toBe('private')
+
+    const v3 = utils.buildSnmpConfig({
+      address: '10.0.0.2',
+      version: 'v3',
+      writeCommunity: 'ignored',
+      securityUsername: 'admin',
+      securityLevel: 'authPriv',
+    })
+    expect(v3.writeCommunity).toBe('')
+    expect(v3.securityUsername).toBe('admin')
+  })
 })

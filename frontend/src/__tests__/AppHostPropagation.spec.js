@@ -55,15 +55,6 @@ vi.mock('../components/SetValueModal.vue', () => ({
   }
 }))
 
-vi.mock('../components/ToastNotification.vue', () => ({
-  default: {
-    name: 'ToastNotification',
-    props: ['notification'],
-    emits: ['close'],
-    template: '<div class="toast-stub" />'
-  }
-}))
-
 vi.mock('../composables/useHostManager', () => {
   const { ref } = require('vue')
   return {

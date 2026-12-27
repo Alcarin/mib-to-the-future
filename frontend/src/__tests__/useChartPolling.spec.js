@@ -223,4 +223,39 @@ describe('useChartPolling', () => {
     api.stopPolling()
     wrapper.unmount()
   })
+
+  it('non avvia un intervallo zombie se il componente viene smontato mentre il primo fetch è in corso', async () => {
+    vi.useFakeTimers()
+    const { wrapper, api } = await createPollingWrapper({
+      tabInfo: {
+        oid: '1.3.6.1.2.1.1.3.0',
+        chartState: { pollingInterval: 2, isPolling: false }
+      },
+      hostConfig: {
+        address: '10.0.0.9',
+        port: 161,
+        community: 'public',
+        writeCommunity: 'private',
+        version: 'v2c'
+      }
+    })
+
+    let resolveFetch
+    const bridge = await import('../../bindings/mib-to-the-future/backend/app/app')
+    bridge.SNMPGet.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveFetch = resolve
+    }))
+
+    const startPromise = api.startPolling()
+    wrapper.unmount()
+
+    resolveFetch({ timestamp: new Date().toISOString(), value: '100' })
+    await startPromise
+
+    expect(api.isPolling.value).toBe(false)
+    expect(api.samples.value).toHaveLength(0)
+
+    vi.advanceTimersByTime(10000)
+    expect(bridge.SNMPGet).toHaveBeenCalledTimes(1)
+  })
 })

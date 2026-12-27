@@ -4,7 +4,7 @@
 import { ref, reactive } from 'vue';
 import { GetMIBNode } from '../../bindings/mib-to-the-future/backend/app/app';
 import { useNotifications } from './useNotifications';
-import { isWritableNode, createLogEntryId, canonicalTreeOid } from '../utils/snmp';
+import { isWritableNode, createLogEntryId, canonicalTreeOid, buildInstanceOid } from '../utils/snmp';
 
 // Global state for modals
 const showMibManager = ref(false);
@@ -90,7 +90,6 @@ export function useModalManager(snmpContext, tabsContext) {
       return;
     }
 
-    const { buildInstanceOid } = await import('../utils/snmp');
     const fullOid = buildInstanceOid(node.oid, instanceId);
 
     // Se è un'operazione SET, dobbiamo aprire la modale SET con l'OID completo

@@ -12,6 +12,8 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { UiButton, UiInput } from './ui'
 import { FetchTableData, SaveCSVFile } from '../../bindings/mib-to-the-future/backend/app/app'
 import { useErrorHandler } from '../composables/useErrorHandler'
+import { useVirtualList } from '../composables/useVirtualList'
+import { buildSnmpConfig as buildCanonicalSnmpConfig } from '../utils/snmp'
 
 const props = defineProps({
   tabInfo: {
@@ -78,11 +80,6 @@ const tableName = computed(() => {
 
 const numericOid = computed(() => props.tabInfo?.oid || '')
 
-const coercePort = (value) => {
-  const parsed = Number.parseInt(value ?? '', 10)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 161
-}
-
 const isValueEmpty = (value) => value === null || value === undefined || value === ''
 
 const parseFiniteNumber = (value) => {
@@ -139,38 +136,7 @@ const compareTableValues = (aVal, bVal, column) => {
   return aStr.localeCompare(bStr, undefined, { numeric: true, sensitivity: 'base' })
 }
 
-const buildSnmpConfig = () => {
-  const host = hostSnapshot.value ?? {}
-  const address = host.address?.trim?.()
-  if (!address) {
-    return null
-  }
-  const config = {
-    host: address,
-    port: coercePort(host.port),
-    community: host.community || 'public',
-    version: host.version || 'v2c',
-    contextName: host.contextName ?? '',
-    securityLevel: host.securityLevel ?? '',
-    securityUsername: host.securityUsername ?? '',
-    authProtocol: host.authProtocol ?? '',
-    authPassword: host.authPassword ?? '',
-    privProtocol: host.privProtocol ?? '',
-    privPassword: host.privPassword ?? ''
-  }
-
-  if ((config.version ?? '').toLowerCase() !== 'v3') {
-    config.contextName = ''
-    config.securityLevel = ''
-    config.securityUsername = ''
-    config.authProtocol = ''
-    config.authPassword = ''
-    config.privProtocol = ''
-    config.privPassword = ''
-  }
-
-  return config
-}
+const buildSnmpConfig = () => buildCanonicalSnmpConfig(hostSnapshot.value)
 
 const filteredData = computed(() => {
   let result = props.tabInfo?.data || []
@@ -201,6 +167,32 @@ const filteredData = computed(() => {
 const hasExportableData = computed(() => {
   const columns = Array.isArray(props.tabInfo?.columns) ? props.tabInfo.columns : []
   return columns.length > 0 && filteredData.value.length > 0
+})
+
+const tableScrollRef = ref(null)
+const { virtualItems, totalSize } = useVirtualList({
+  items: filteredData,
+  scrollElement: tableScrollRef,
+  estimateSize: 44,
+  overscan: 10,
+  initialRect: { width: 1000, height: 600 },
+})
+
+const visibleRows = computed(() => {
+  const list = filteredData.value
+  return virtualItems.value
+    .map((vItem) => ({ row: list[vItem.index], index: vItem.index }))
+    .filter((item) => item.row !== undefined)
+})
+
+const topSpacerHeight = computed(() =>
+  virtualItems.value.length > 0 ? virtualItems.value[0].start : 0
+)
+
+const bottomSpacerHeight = computed(() => {
+  const items = virtualItems.value
+  if (items.length === 0) return 0
+  return Math.max(0, totalSize.value - items[items.length - 1].end)
 })
 
 /**
@@ -433,7 +425,7 @@ onMounted(() => {
     </div>
 
     <!-- Table Content -->
-    <div class="table-content">
+    <div ref="tableScrollRef" class="table-content">
       <!-- Loading State -->
       <div v-if="loading" class="loading-state">
         <div class="spinner"></div>
@@ -465,10 +457,16 @@ onMounted(() => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(row, index) in filteredData" :key="row.__instance || index" class="data-row">
+          <tr v-if="topSpacerHeight > 0" class="virtual-spacer" aria-hidden="true">
+            <td :colspan="tabInfo.columns.length" :style="{ height: `${topSpacerHeight}px`, padding: 0, border: 0 }" />
+          </tr>
+          <tr v-for="{ row, index } in visibleRows" :key="row.__instance || index" class="data-row">
             <td v-for="column in tabInfo.columns" :key="column.key">
               <span>{{ formatValue(row[column.key], column) }}</span>
             </td>
+          </tr>
+          <tr v-if="bottomSpacerHeight > 0" class="virtual-spacer" aria-hidden="true">
+            <td :colspan="tabInfo.columns.length" :style="{ height: `${bottomSpacerHeight}px`, padding: 0, border: 0 }" />
           </tr>
         </tbody>
       </table>

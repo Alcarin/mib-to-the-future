@@ -274,10 +274,39 @@ export function useTabsManager() {
     return tab.data;
   };
 
+  const MAX_LOG_ENTRIES = 5000;
+
+  const capLogEntries = (entries) =>
+    entries.length > MAX_LOG_ENTRIES ? entries.slice(0, MAX_LOG_ENTRIES) : entries;
+
   const prependLogEntry = (tab, entry) => {
     const current = ensureLogArray(tab);
-    tab.data = [entry, ...current];
+    tab.data = capLogEntries([entry, ...current]);
     return entry;
+  };
+
+  const replaceAndPrependLogEntries = (tab, target, replacement, extraEntries = []) => {
+    const current = ensureLogArray(tab);
+    let index = -1;
+
+    if (target?.id !== undefined) {
+      index = current.findIndex(entry => entry?.id === target.id);
+    }
+    if (index === -1) {
+      index = current.indexOf(target);
+    }
+
+    const next = [...current];
+    let updated = replacement;
+    if (index !== -1) {
+      updated = { ...current[index], ...replacement };
+      next.splice(index, 1, updated);
+    } else if (replacement) {
+      next.unshift(replacement);
+    }
+
+    tab.data = capLogEntries(extraEntries.length > 0 ? [...extraEntries, ...next] : next);
+    return updated;
   };
 
   const replaceLogEntry = (tab, target, patch) => {
@@ -323,6 +352,7 @@ export function useTabsManager() {
     findTargetLogTab,
     prependLogEntry,
     replaceLogEntry,
+    replaceAndPrependLogEntries,
     handleRenameTab,
   };
 }

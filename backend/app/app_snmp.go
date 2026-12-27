@@ -126,10 +126,6 @@ func (a *App) SNMPSet(config snmp.Config, oid string, valueType string, value in
 
 	if strings.EqualFold(config.Version, "v3") {
 		config.WriteCommunity = ""
-	} else {
-		if strings.TrimSpace(config.WriteCommunity) == "" {
-			config.WriteCommunity = config.Community
-		}
 	}
 
 	client, err := snmp.NewClient(config)
@@ -161,12 +157,8 @@ func (a *App) normalizeScalarOID(oid string) string {
 		return trimmed
 	}
 
-	// Se abbiamo già il suffisso `.0`, verifichiamo che corrisponda a uno scalar
+	// Se abbiamo già il suffisso `.0`, non occorre normalizzare ulteriormente
 	if strings.HasSuffix(trimmed, ".0") {
-		base := strings.TrimSuffix(trimmed, ".0")
-		if node, err := a.mibDB.GetNode(base); err == nil && node != nil && strings.EqualFold(node.Type, "scalar") {
-			return trimmed
-		}
 		return trimmed
 	}
 

@@ -6,18 +6,18 @@
  * including the top bar, MIB tree sidebar, and the tabs panel. It also handles the global state
  * and the execution of SNMP operations.
  */
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, defineAsyncComponent } from 'vue';
 import MibTreeSidebar from './components/MibTreeSidebar.vue';
 import TopBar from './components/TopBar.vue';
 import TabsPanel from './components/TabsPanel.vue';
-import MibManagerDialog from './components/MibManagerDialog.vue';
+const MibManagerDialog = defineAsyncComponent(() => import('./components/MibManagerDialog.vue'));
 import { Splitpanes, Pane } from 'splitpanes';
 import './assets/styles/splitpanes-theme.css';
 import { useTheme } from './composables/useTheme';
 import { useNotifications } from './composables/useNotifications';
 import { Toaster } from 'vue-sonner';
 import GraphInstanceModal from './components/GraphInstanceModal.vue';
-import SetValueModal from './components/SetValueModal.vue';
+const SetValueModal = defineAsyncComponent(() => import('./components/SetValueModal.vue'));
 
 import { useHostManager } from './composables/useHostManager';
 import { useOidSelection } from './composables/useOidSelection';
@@ -145,6 +145,7 @@ onMounted(async () => {
     />
 
     <SetValueModal
+      v-if="modalManager.setOperationModal.visible"
       :show="modalManager.setOperationModal.visible"
       :node="modalManager.setOperationModal.node"
       :current-value="modalManager.setOperationModal.currentValue"
@@ -209,12 +210,5 @@ onMounted(async () => {
   to {
     opacity: 1;
   }
-}
-
-.notification-container {
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  z-index: 10001;
 }
 </style>

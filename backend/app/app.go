@@ -7,22 +7,30 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"mib-to-the-future/backend/mib"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+type hostPersistEntry struct {
+	signature string
+	savedAt   time.Time
+}
+
 // App è la struttura principale dell'applicazione.
 type App struct {
-	ctx           context.Context
-	wailsApp      *application.App
-	mibDB         *mib.Database
-	mibInitErr    error
-	oidNameCache  map[string]string
-	oidBaseCache  map[string]string
-	oidNodeCache  map[string]*mib.Node
-	oidNameCacheM sync.RWMutex
+	ctx             context.Context
+	wailsApp        *application.App
+	mibDB           *mib.Database
+	mibInitErr      error
+	oidNameCache    map[string]string
+	oidBaseCache    map[string]string
+	oidNodeCache    map[string]*mib.Node
+	oidNameCacheM   sync.RWMutex
+	hostPersistMu   sync.Mutex
+	lastHostPersist map[string]hostPersistEntry
 }
 
 // SetWailsApp collega l'istanza dell'applicazione Wails v3 per dialog e logger.
@@ -77,9 +85,10 @@ func (a *App) logDebug(msg string) {
 // NewApp crea una nuova istanza dell'applicazione.
 func NewApp() *App {
 	return &App{
-		oidNameCache: make(map[string]string),
-		oidBaseCache: make(map[string]string),
-		oidNodeCache: make(map[string]*mib.Node),
+		oidNameCache:    make(map[string]string),
+		oidBaseCache:    make(map[string]string),
+		oidNodeCache:    make(map[string]*mib.Node),
+		lastHostPersist: make(map[string]hostPersistEntry),
 	}
 }
 
@@ -162,13 +171,4 @@ func (a *App) shutdown(ctx context.Context) {
 	if a.mibDB != nil {
 		a.mibDB.Close()
 	}
-}
-
-// Greet restituisce un saluto personalizzato.
-// È una funzione di esempio per dimostrare il binding tra Go e il frontend.
-func (a *App) Greet(nome string) string {
-	if nome == "" {
-		nome = "MIBnauta"
-	}
-	return "Ciao " + nome + ", benvenuto su MIB to the Future!"
 }

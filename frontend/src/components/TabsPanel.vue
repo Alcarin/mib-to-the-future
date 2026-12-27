@@ -13,13 +13,13 @@
  * @vue-event {string} close-tab - Emitted to request the closing of a tab.
  * @vue-event {object} rename-tab - Emitted to request renaming a tab.
  */
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
 import { TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine'
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter'
 import LogTab from './LogTab.vue'
 import TableTab from './TableTab.vue'
-import ChartTab from './ChartTab.vue'
+const ChartTab = defineAsyncComponent(() => import('./ChartTab.vue'))
 import { UiButton } from './ui'
 
 const props = defineProps({

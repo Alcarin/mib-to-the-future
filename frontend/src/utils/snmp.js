@@ -142,3 +142,70 @@ export const buildInstanceOid = (baseOid, instanceId) => {
   const cleanedInstance = trimmed.replace(/^\.+/, '');
   return cleanedInstance ? `${normalizedBase}.${cleanedInstance}` : normalizedBase;
 };
+
+const coercePositiveNumber = (value, fallback) => {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? num : fallback;
+};
+
+/**
+ * Builds a normalized SNMP configuration payload compatible with the Go backend.
+ * Ensures writeCommunity is preserved and strips SNMPv3 fields for v1/v2c.
+ *
+ * @param {object | null | undefined} hostLike - Host config or tab hostSnapshot.
+ * @param {object} [options]
+ * @param {boolean} [options.useWriteCommunity=false] - Use writeCommunity as active community (for SET).
+ * @param {boolean} [options.includeTransportDefaults=false] - Include normalized timeout/retries fields.
+ * @param {boolean} [options.allowEmptyHost=false] - Return config even if host address is empty.
+ * @returns {object | null}
+ */
+export const buildSnmpConfig = (
+  hostLike,
+  { useWriteCommunity = false, includeTransportDefaults = false, allowEmptyHost = false } = {}
+) => {
+  const hc = hostLike ?? {};
+  const rawAddress = hc.address ?? hc.host ?? '';
+  const address = typeof rawAddress === 'string' ? rawAddress.trim() : '';
+  if (!address && !allowEmptyHost) {
+    return null;
+  }
+
+  const version = typeof hc.version === 'string' && hc.version ? hc.version : 'v2c';
+  const normalizedVersion = version.toLowerCase();
+  const readCommunity = hc.community || 'public';
+  const preferredWrite = hc.writeCommunity ?? readCommunity;
+
+  const config = {
+    host: address,
+    port: coercePositiveNumber(hc.port, 161),
+    community: useWriteCommunity && preferredWrite ? preferredWrite : readCommunity,
+    writeCommunity: preferredWrite,
+    version,
+    contextName: hc.contextName ?? '',
+    securityLevel: hc.securityLevel ?? '',
+    securityUsername: hc.securityUsername ?? '',
+    authProtocol: hc.authProtocol ?? '',
+    authPassword: hc.authPassword ?? '',
+    privProtocol: hc.privProtocol ?? '',
+    privPassword: hc.privPassword ?? ''
+  };
+
+  if (includeTransportDefaults) {
+    config.timeout = coercePositiveNumber(hc.timeout, 5);
+    config.retries = coercePositiveNumber(hc.retries, 1);
+  }
+
+  if (normalizedVersion !== 'v3') {
+    config.contextName = '';
+    config.securityLevel = '';
+    config.securityUsername = '';
+    config.authProtocol = '';
+    config.authPassword = '';
+    config.privProtocol = '';
+    config.privPassword = '';
+  } else {
+    config.writeCommunity = '';
+  }
+
+  return config;
+};

@@ -10,6 +10,7 @@ import { ref, computed, watch } from 'vue'
 import { UiButton, UiInput } from './ui'
 import { SaveCSVFile } from '../../bindings/mib-to-the-future/backend/app/app'
 import { useErrorHandler } from '../composables/useErrorHandler'
+import { useVirtualList } from '../composables/useVirtualList'
 
 const props = defineProps({
   data: Array,
@@ -23,6 +24,7 @@ const { handleError } = useErrorHandler()
 const filterStatus = ref('all')
 const searchQuery = ref('')
 const selectedEntryId = ref(null)
+const logScrollRef = ref(null)
 
 const filteredData = computed(() => {
   const entries = props.data ?? []
@@ -64,14 +66,41 @@ const statusCount = computed(() => {
   return counts
 })
 
+const { virtualItems, totalSize } = useVirtualList({
+  items: filteredData,
+  scrollElement: logScrollRef,
+  estimateSize: 44,
+  overscan: 10,
+  initialRect: { width: 1000, height: 600 },
+})
+
+const visibleRows = computed(() => {
+  const list = filteredData.value
+  return virtualItems.value
+    .map((vItem) => ({ entry: list[vItem.index], index: vItem.index }))
+    .filter((row) => row.entry !== undefined)
+})
+
+const topSpacerHeight = computed(() =>
+  virtualItems.value.length > 0 ? virtualItems.value[0].start : 0
+)
+
+const bottomSpacerHeight = computed(() => {
+  const items = virtualItems.value
+  if (items.length === 0) return 0
+  return Math.max(0, totalSize.value - items[items.length - 1].end)
+})
+
 watch(
   () => props.data,
   (entries) => {
+    if (selectedEntryId.value === null) {
+      return
+    }
     if (!entries?.some(item => item?.id === selectedEntryId.value)) {
       selectedEntryId.value = null
     }
-  },
-  { deep: true }
+  }
 )
 
 /**
@@ -281,7 +310,7 @@ const exportLog = async () => {
     </div>
 
     <!-- Log Table -->
-    <div class="log-content">
+    <div ref="logScrollRef" class="log-content">
       <table v-if="filteredData.length > 0" class="log-table">
         <thead>
           <tr>
@@ -295,8 +324,11 @@ const exportLog = async () => {
           </tr>
         </thead>
         <tbody>
+          <tr v-if="topSpacerHeight > 0" class="virtual-spacer" aria-hidden="true">
+            <td colspan="7" :style="{ height: `${topSpacerHeight}px`, padding: 0, border: 0 }" />
+          </tr>
           <tr
-            v-for="entry in filteredData"
+            v-for="{ entry } in visibleRows"
             :key="entry.id || entry.timestamp"
             class="log-row"
             :data-oid="entry.oid"
@@ -328,6 +360,9 @@ const exportLog = async () => {
               <span v-if="entry.responseTime">{{ entry.responseTime }}</span>
               <span v-else class="empty-value">—</span>
             </td>
+          </tr>
+          <tr v-if="bottomSpacerHeight > 0" class="virtual-spacer" aria-hidden="true">
+            <td colspan="7" :style="{ height: `${bottomSpacerHeight}px`, padding: 0, border: 0 }" />
           </tr>
         </tbody>
       </table>

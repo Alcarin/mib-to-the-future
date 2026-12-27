@@ -831,34 +831,6 @@ func cleanDescription(desc string) string {
 	return strings.Join(cleaned, "\n")
 }
 
-// LoadStandardMIBs carica i MIB standard comuni passando i **nomi** modulo.
-// Aggiunge anche la cartella ai path di gosmi, così le dipendenze vengono risolte.
-func (p *Parser) LoadStandardMIBs(appDataDir string, mibsDir string) error {
-	ensureGosmiInit(appDataDir)
-	if mibsDir != "" {
-		gosmi.AppendPath(mibsDir)
-	}
-
-	standardMIBs := []string{
-		"SNMPv2-SMI",
-		"SNMPv2-TC",
-		"SNMPv2-CONF",
-		"SNMPv2-MIB",
-		"IF-MIB",
-		"IP-MIB",
-		"TCP-MIB",
-		"UDP-MIB",
-	}
-
-	for _, name := range standardMIBs {
-		if _, err := gosmi.LoadModule(name); err != nil {
-			fmt.Printf("Warning: could not load module %s: %v\n", name, err)
-			continue
-		}
-	}
-	return nil
-}
-
 // extractModuleName legge il file MIB e cerca la dichiarazione del modulo.
 func extractModuleName(filePath string) (string, error) {
 	file, err := os.Open(filePath)

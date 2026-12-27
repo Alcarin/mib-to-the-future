@@ -89,16 +89,6 @@ export function DeleteMIBModule(moduleName) {
 }
 
 /**
- * ExportMIBTree esporta l'intero albero MIB in formato JSON.
- * Se l'utente seleziona un percorso, il file JSON viene salvato su disco.
- * Ritorna la stringa JSON dell'albero e un errore se il salvataggio fallisce.
- * @returns {$CancellablePromise<string>}
- */
-export function ExportMIBTree() {
-    return $Call.ByID(29536941);
-}
-
-/**
  * FetchTableData esegue un WALK sull'entry della tabella per restituire righe e colonne formattate per il frontend.
  * Parametri:
  *   - config: configurazione SNMP da utilizzare per la connessione.
@@ -142,32 +132,6 @@ export function GetMIBNode(oid) {
 }
 
 /**
- * GetMIBNodeAncestors restituisce la catena di antenati di un nodo MIB a partire dall'OID fornito.
- * @param {string} oid
- * @returns {$CancellablePromise<(mib$0.Node | null)[]>}
- */
-export function GetMIBNodeAncestors(oid) {
-    return $Call.ByID(4066192109, oid).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType8($result);
-    }));
-}
-
-/**
- * GetMIBNodeByName cerca un nodo MIB nel database usando il suo nome.
- * Parametri:
- *   - name: il nome del nodo da cercare.
- * 
- * Ritorna un puntatore al nodo MIB se trovato, altrimenti un errore.
- * @param {string} name
- * @returns {$CancellablePromise<mib$0.Node | null>}
- */
-export function GetMIBNodeByName(name) {
-    return $Call.ByID(2654360739, name).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType7($result);
-    }));
-}
-
-/**
  * GetMIBStats calcola e restituisce statistiche sul database MIB.
  * Le statistiche includono il numero totale di moduli, nodi, etc.
  * Ritorna una mappa con le statistiche o un errore.
@@ -175,7 +139,7 @@ export function GetMIBNodeByName(name) {
  */
 export function GetMIBStats() {
     return $Call.ByID(1483434456).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType9($result);
+        return $$createType8($result);
     }));
 }
 
@@ -188,18 +152,8 @@ export function GetMIBStats() {
  */
 export function GetMIBTree() {
     return $Call.ByID(3511588913).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType8($result);
+        return $$createType9($result);
     }));
-}
-
-/**
- * Greet restituisce un saluto personalizzato.
- * È una funzione di esempio per dimostrare il binding tra Go e il frontend.
- * @param {string} nome
- * @returns {$CancellablePromise<string>}
- */
-export function Greet(nome) {
-    return $Call.ByID(578775206, nome);
 }
 
 /**
@@ -258,16 +212,6 @@ export function MoveBookmark(oid, folderKey) {
  */
 export function MoveBookmarkFolder(folderKey, parentKey) {
     return $Call.ByID(1681808636, folderKey, parentKey);
-}
-
-/**
- * ReloadMIBDatabase chiude e ricarica il database MIB dalla sua posizione su disco.
- * Funzione utile principalmente per scopi di debug.
- * Ritorna un errore se il ricaricamento fallisce.
- * @returns {$CancellablePromise<void>}
- */
-export function ReloadMIBDatabase() {
-    return $Call.ByID(2063540005);
 }
 
 /**
@@ -413,22 +357,6 @@ export function SaveHost(config) {
 }
 
 /**
- * SearchMIBNodes cerca nodi nel database MIB che corrispondono a una query.
- * La ricerca viene effettuata sia sul nome del nodo che sull'OID.
- * Parametri:
- *   - query: la stringa di testo da cercare.
- * 
- * Ritorna una slice di nodi MIB che corrispondono alla ricerca, o un errore.
- * @param {string} query
- * @returns {$CancellablePromise<(mib$0.Node | null)[]>}
- */
-export function SearchMIBNodes(query) {
-    return $Call.ByID(922450432, query).then(/** @type {($result: any) => any} */(($result) => {
-        return $$createType8($result);
-    }));
-}
-
-/**
  * SetWailsApp collega l'istanza dell'applicazione Wails v3 per dialog e logger.
  * @param {application$0.App | null} w
  * @returns {$CancellablePromise<void>}
@@ -445,15 +373,6 @@ export function Startup() {
     return $Call.ByID(2311969694);
 }
 
-/**
- * TouchHost aggiorna la data dell'ultimo utilizzo per un host salvato.
- * @param {string} address
- * @returns {$CancellablePromise<void>}
- */
-export function TouchHost(address) {
-    return $Call.ByID(4091315534, address);
-}
-
 // Private type creation functions
 const $$createType0 = $models.BookmarkFolderDTO.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
@@ -463,8 +382,8 @@ const $$createType4 = $models.ModuleDetails.createFrom;
 const $$createType5 = $Create.Nullable($$createType4);
 const $$createType6 = mib$0.Node.createFrom;
 const $$createType7 = $Create.Nullable($$createType6);
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = $Create.Map($Create.Any, $Create.Any);
+const $$createType8 = $Create.Map($Create.Any, $Create.Any);
+const $$createType9 = $Create.Array($$createType7);
 const $$createType10 = mib$0.HostConfig.createFrom;
 const $$createType11 = $Create.Array($$createType10);
 const $$createType12 = mib$0.ModuleSummary.createFrom;
